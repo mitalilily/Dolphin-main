@@ -238,7 +238,7 @@ function RoutedAppContent() {
             {isMarketingSurface ? (
               <>
                 <Route path="/login" element={<ExternalRedirect to={AUTH_APP_URL} />} />
-                <Route path="/signup" element={<ExternalRedirect to={AUTH_APP_URL} />} />
+                <Route path="/signup" element={<ExternalRedirect to={appUrl('/signup')} />} />
                 <Route path="/app" element={<ExternalRedirect to={CLIENT_APP_URL} />} />
                 <Route path="/app/*" element={<ExternalRedirect to={CLIENT_APP_URL} />} />
                 <Route path="/preview" element={<ExternalRedirect to={appUrl('/preview')} />} />

@@ -100,6 +100,12 @@ export function SiteHeader({ menuOpen, onToggleMenu, onCloseMenu }) {
 
         <div className="ml-auto flex items-center gap-3">
           <Link
+            to="/signup"
+            className="inline-flex items-center justify-center rounded-full border border-sky-200 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition hover:-translate-y-0.5 hover:border-sky-300"
+          >
+            Sign Up
+          </Link>
+          <Link
             to="/login"
             className="hidden rounded-full bg-[linear-gradient(135deg,#8FD8FF_0%,#FFD8A8_100%)] px-5 py-3 text-sm font-semibold text-slate-900 shadow-[0_16px_32px_rgba(130,194,255,0.24)] transition hover:-translate-y-0.5 lg:inline-flex"
           >
@@ -160,10 +166,10 @@ export function SiteFooter() {
             </p>
             <div className="mt-8 flex flex-col gap-4 sm:flex-row">
               <Link
-                to="/login"
+                to="/signup"
                 className="inline-flex w-full items-center justify-center rounded-full bg-[linear-gradient(135deg,#8FD8FF_0%,#FFD8A8_100%)] px-6 py-3.5 text-sm font-semibold text-slate-900 shadow-[0_16px_32px_rgba(130,194,255,0.24)] transition hover:-translate-y-0.5 sm:w-auto"
               >
-                Open Auth Page
+                Sign Up
               </Link>
             </div>
           </div>

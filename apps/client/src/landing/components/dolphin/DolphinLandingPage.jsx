@@ -235,8 +235,8 @@ function HeroSection({ animationData, animationError }) {
               store, optimize deliveries, and reduce costs.
             </p>
             <div className="mt-9 flex flex-col gap-4 sm:flex-row">
-              <ActionAnchor to="/login" className={primaryButtonClass}>
-                Open Auth Page
+              <ActionAnchor to="/signup" className={primaryButtonClass}>
+                Sign Up
               </ActionAnchor>
               <Link to="/login" className={secondaryButtonClass}>
                 Login
