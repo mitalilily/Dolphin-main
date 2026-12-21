@@ -23,7 +23,7 @@ async function main() {
 
   for (const orderId of orderIds) {
     try {
-      await regenerateOrderDocumentsServiceAdmin({ orderId })
+      await regenerateOrderDocumentsServiceAdmin({ orderId, allowUnmanifestedDocuments: true })
       completed += 1
     } catch (error) {
       failed += 1

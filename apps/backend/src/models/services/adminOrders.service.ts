@@ -465,12 +465,14 @@ export const regenerateOrderDocumentsServiceAdmin = async ({
   regenerateInvoice = true,
   regenerateManifest = false,
   expectedUserId,
+  allowUnmanifestedDocuments = false,
 }: {
   orderId: string
   regenerateLabel?: boolean
   regenerateInvoice?: boolean
   regenerateManifest?: boolean
   expectedUserId?: string
+  allowUnmanifestedDocuments?: boolean
 }) => {
   if (!regenerateLabel && !regenerateInvoice && !regenerateManifest) {
     throw new Error('At least one document must be selected for regeneration')
@@ -490,7 +492,7 @@ export const regenerateOrderDocumentsServiceAdmin = async ({
   if (expectedUserId && userId !== expectedUserId) {
     throw new Error('Order not found')
   }
-  if (orderType === 'b2c' && !isOrderManifestedForDocuments(order)) {
+  if (orderType === 'b2c' && !allowUnmanifestedDocuments && !isOrderManifestedForDocuments(order)) {
     throw new Error(
       'Documents are available only after the shipment is manifested. Confirm pickup date/time and generate the manifest first.',
     )
