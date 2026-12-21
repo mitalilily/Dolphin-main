@@ -225,28 +225,21 @@ const triggerBrowserDownload = (url: string, fileName: string) => {
 }
 
 export const downloadFile = async (url: string, fileName: string) => {
+  let response: Response
   try {
-    const response = await fetch(url)
-    if (!response.ok) {
-      throw new Error(`Download failed with status ${response.status}`)
-    }
-
-    const blob = await response.blob()
-    saveAs(blob, fileName)
+    response = await fetch(url)
   } catch (error) {
-    console.warn('Falling back to browser download for bulk file:', error)
+    // Courier-hosted PDFs may only permit direct browser navigation.
+    console.warn('Opening courier document directly after a network/CORS failure:', error)
     triggerBrowserDownload(url, fileName)
+    return
   }
+  if (!response.ok) throw new Error(`Document download failed (HTTP ${response.status}). Contact support if it continues.`)
+  const blob = await response.blob()
+  saveAs(blob, fileName)
 }
 
 export const getDocumentReference = (order: BulkOrderDocumentShape, type: DocumentType) => {
-  const isB2COrder = order.type !== 'b2b'
-  const manifestComplete = isB2COrder ? isB2CManifestComplete(order) : true
-
-  if (!manifestComplete) {
-    return { key: null, url: null }
-  }
-
   if (type === 'label') {
     return {
       key:

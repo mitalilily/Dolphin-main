@@ -329,13 +329,13 @@ const KycDetailsCard = ({
   if (presignedUrls && Array.isArray(presignedUrls)) {
     let index = 0
     if (kyc?.selfieUrl) {
-      urlMap['selfieUrl'] = presignedUrls[index]
+      urlMap['selfieUrl'] = presignedUrls[index] || ''
       mimeMap['selfieUrl'] = kyc.selfieMime || ''
       index++
     }
     for (const key of fileFieldsToShow) {
       if (kyc?.[key]) {
-        urlMap[key] = presignedUrls[index]
+        urlMap[key] = presignedUrls[index] || ''
         const mimeKey = `${key.replace('Url', '')}Mime` as keyof KycDetails
         mimeMap[key] = (kyc[mimeKey] as string) || ''
         index++

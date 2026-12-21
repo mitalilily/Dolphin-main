@@ -205,8 +205,6 @@ export default function AdditionalDetailsStep({
                       <FileUploader
                         required={isRequired}
                         folderKey="kyc"
-                        allowInlineFallback
-                        forceInlineUpload
                         fullWidth
                         showAccept={Boolean(filePlaceholder(field)) === false}
                         accept={allowedMimeTypes[field]}

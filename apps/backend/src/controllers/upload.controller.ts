@@ -3,10 +3,6 @@ import {
   presignDownload,
   presignUpload,
 } from "../models/services/upload.service";
-import { getBucketName } from "../utils/functions";
-import { GetObjectCommand } from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { r2 } from "../config/r2Client";
 
 export const createPresignedUrl = async (
   req: any,
@@ -57,6 +53,7 @@ export const getPresignedDownloadUrl = async (
 
     // Generate signed URL(s)
     const result = await presignDownload(keys, {
+      checkExists: true,
       disposition:
         disposition === "inline" || disposition === "attachment"
           ? disposition
@@ -67,7 +64,7 @@ export const getPresignedDownloadUrl = async (
 
     // Handle missing files (NoSuchKey)
     if (Array.isArray(keys)) {
-      // For arrays, filter out null values and return with status info
+      // Preserve input positions, including missing documents.
       const urls = Array.isArray(result) ? result : [];
       const missingFiles = urls.map((url, index) => url === null ? keys[index] : null).filter(Boolean);
       

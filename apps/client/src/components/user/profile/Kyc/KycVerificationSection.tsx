@@ -16,7 +16,6 @@ import { BusinessStructureStep } from './BusinessStructureStep'
 import ImageCaptureStep from './ImageCaptureStep'
 
 const steps = ['Business Structure', 'Selfie', 'Additional Details']
-const KYC_INLINE_UPLOAD_ONLY = true
 
 const KYCVerificationStep: React.FC<{
   editing?: boolean
@@ -98,7 +97,7 @@ const KYCVerificationStep: React.FC<{
 
         let selfieUrl = data?.selfieUrl ?? ''
 
-        if (selfieUrl.startsWith('data:image') && !KYC_INLINE_UPLOAD_ONLY) {
+        if (selfieUrl.startsWith('data:image')) {
           const file = dataUrlToFile(selfieUrl, 'selfie.jpg')
 
           if (file.size / 1024 / 1024 > 5) {
@@ -123,19 +122,9 @@ const KYCVerificationStep: React.FC<{
 
             selfieUrl = presign?.key
           } catch (uploadErr) {
-            console.warn('[KYC] Selfie upload failed; using inline fallback.', uploadErr)
-            toast.open({
-              message: 'Selfie upload failed on storage. Using inline demo fallback.',
-              severity: 'warning',
-            })
+            console.error('[KYC] Selfie upload failed', uploadErr)
+            throw new Error('Selfie could not be uploaded. Please try again before submitting KYC.')
           }
-        }
-
-        if (selfieUrl.startsWith('data:image') && KYC_INLINE_UPLOAD_ONLY) {
-          toast.open({
-            message: 'Using inline demo upload mode for selfie.',
-            severity: 'info',
-          })
         }
 
         const result = await mutateAsync({

@@ -35,7 +35,6 @@ import { TbInvoice, TbReportAnalytics, TbTransactionRupee } from 'react-icons/tb
 import { NavLink, useLocation } from 'react-router-dom'
 
 import type { JSX } from '@emotion/react/jsx-runtime'
-import BrandLogo from '../brand/BrandLogo'
 import { preloadRouteModule } from '../../routes/routePreload'
 import { brand, brandGradients } from '../../theme/brand'
 import { DRAWER_WIDTH } from '../../utils/constants'
@@ -439,13 +438,13 @@ export default function Sidebar({ role = 'customer', pinned, hovered, setHovered
             border: `1px solid ${alpha('#FFFFFF', 0.6)}`,
           }}
         >
-          <BrandLogo
-            compact={!isSidebarExpanded}
-            sx={{
-              width: isSidebarExpanded ? 160 : 38,
-              alignSelf: isSidebarExpanded ? 'flex-start' : 'center',
-            }}
-          />
+          <Typography
+            component="div"
+            aria-label="Shopnship Solution"
+            sx={{ fontWeight: 800, fontSize: isSidebarExpanded ? '1.55rem' : '1rem', lineHeight: 1.15 }}
+          >
+            {isSidebarExpanded ? <>Shopnship<br />Solution</> : 'SS'}
+          </Typography>
           {isSidebarExpanded && (
             <Box sx={{ mt: 1.1 }}>
               <Typography
@@ -459,9 +458,6 @@ export default function Sidebar({ role = 'customer', pinned, hovered, setHovered
                 }}
               >
                 Seller panel
-              </Typography>
-              <Typography sx={{ fontWeight: 800, fontSize: '0.96rem', lineHeight: 1.1 }}>
-                Dolphin workspace
               </Typography>
             </Box>
           )}

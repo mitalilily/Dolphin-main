@@ -611,11 +611,9 @@ const B2COrdersList = () => {
 
   /* ───────────── Columns ───────────── */
   const hasLabelGenerated = (row: B2COrder) =>
-    isB2CManifestComplete(row) &&
     Boolean(String(row.label_url || row.label_key || row.label || '').trim())
 
   const hasInvoiceGenerated = (row: B2COrder) =>
-    isB2CManifestComplete(row) &&
     Boolean(String(row.invoice_url || row.invoice_key || row.invoice_link || '').trim())
 
   const compactChipSx = {
@@ -673,17 +671,45 @@ const B2COrdersList = () => {
     rto_delivered: 'RTO Done',
   }
 
-  const renderDocPill = (label: string, generated: boolean) => {
+  const handleRowDownload = async (order: B2COrder, type: 'label' | 'invoice') => {
+    const { key, url } = getDocumentReference(order, type)
+    if (!key && !url) return
+    setDownloadingDocumentType(type)
+    try {
+      const resolved = key ? await presignDownloads({ keys: [key] }) : [url]
+      const downloadUrl = Array.isArray(resolved) ? resolved[0] : null
+      if (!downloadUrl) throw new Error('This document is missing from storage. Contact support.')
+      await downloadFile(downloadUrl, getDownloadFileName(order, type, key || url))
+    } catch (error) {
+      toast.open({
+        message: getActionableErrorMessage(error, `Unable to download the ${type}. Please try again.`),
+        severity: 'error',
+      })
+    } finally {
+      setDownloadingDocumentType(null)
+    }
+  }
+
+  const renderDocPill = (label: string, generated: boolean, row: B2COrder, type: 'label' | 'invoice') => {
     const color = generated ? '#147A56' : '#A15C00'
     const bg = generated ? '#E4F6EE' : '#FFF0DE'
 
     return (
-      <Box
-        component="span"
+      <Button
+        type="button"
+        disabled={!generated || downloadingDocumentType !== null}
+        aria-label={`${generated ? 'Download' : 'Unavailable'} ${label.toLowerCase()} for order ${row.order_number}`}
+        title={generated ? `Download ${label.toLowerCase()}` : `${label} has not been generated yet`}
+        onClick={(event) => {
+          event.stopPropagation()
+          void handleRowDownload(row, type)
+        }}
         sx={{
           display: 'inline-flex',
           alignItems: 'center',
-          height: 22,
+          minWidth: 0,
+          height: 24,
+          textTransform: 'none',
           px: 0.8,
           borderRadius: 1,
           border: `1px solid ${alpha(color, 0.16)}`,
@@ -695,7 +721,7 @@ const B2COrdersList = () => {
         }}
       >
         {label}
-      </Box>
+      </Button>
     )
   }
 
@@ -778,8 +804,8 @@ const B2COrdersList = () => {
       minWidth: 100,
       render: (_v, row) => (
         <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
-          {renderDocPill('Label', hasLabelGenerated(row))}
-          {renderDocPill('Invoice', hasInvoiceGenerated(row))}
+          {renderDocPill('Label', hasLabelGenerated(row), row, 'label')}
+          {renderDocPill('Invoice', hasInvoiceGenerated(row), row, 'invoice')}
         </Stack>
       ),
       truncate: false,

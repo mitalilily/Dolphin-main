@@ -1,7 +1,10 @@
 import * as dotenv from 'dotenv'
 import { server } from './app'
-import './crons'
 import { testDatabaseConnection } from './models/client'
+
+// A temporary API instance can serve traffic during a rolling deployment
+// without running a second copy of shipment polls, billing, or email jobs.
+if (process.env.DISABLE_SCHEDULED_JOBS !== 'true') require('./crons')
 
 // Determine environment
 const env = process.env.NODE_ENV || 'development'

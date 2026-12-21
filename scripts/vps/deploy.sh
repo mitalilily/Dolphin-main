@@ -370,6 +370,9 @@ npm --prefix apps/backend ci
 echo "Building backend..."
 npm --prefix apps/backend run build
 
+echo "Configuring Shopnship document storage browser access..."
+node scripts/vps/configure-storage-cors.cjs --apply
+
 echo "Installing client dependencies..."
 npm --prefix apps/client ci
 if [ -d .git ]; then

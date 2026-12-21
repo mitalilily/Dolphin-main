@@ -59,14 +59,10 @@ type BulkFeedback = {
   message: string
 }
 
-const canShowOrderDocuments = (order: Order) => order.type === 'b2b' || isB2CManifestComplete(order)
-
 const hasLabelGenerated = (order: Order) =>
-  canShowOrderDocuments(order) &&
   Boolean(String(order.label_url || order.label_key || order.label || '').trim())
 
 const hasInvoiceGenerated = (order: Order) =>
-  canShowOrderDocuments(order) &&
   Boolean(String(order.invoice_url || order.invoice_key || order.invoice_link || '').trim())
 
 const renderDocumentTags = (order: Order) => (

@@ -1,4 +1,3 @@
-import { ExternalLinkIcon } from '@chakra-ui/icons'
 import {
   Box,
   Button,
@@ -7,7 +6,6 @@ import {
   Grid,
   Heading,
   Input,
-  Link,
   Popover,
   PopoverArrow,
   PopoverBody,
@@ -24,6 +22,7 @@ import {
 } from '@chakra-ui/react'
 import StatusBadge from 'components/Badge/StatusBadge'
 import Card from 'components/Card/Card'
+import KycDocumentLink from 'components/KycDocumentLink'
 import { usePresignedDownloadUrls } from 'hooks/usePresignedUrls'
 import {
   useApproveDocument,
@@ -45,7 +44,7 @@ const StatusChip = ({ status }) => {
 }
 
 // Card for each document
-const DocCard = ({ label, presignedUrl, status, onApprove, onReject, kycStatus }) => {
+const DocCard = ({ label, presignedUrl, status, onApprove, onReject, kycStatus, urlsLoading, urlsError }) => {
   const bgColor = useColorModeValue('gray.50', 'gray.700')
   const hoverBg = useColorModeValue('gray.100', 'gray.600')
   const [isOpen, setIsOpen] = useState(false)
@@ -71,13 +70,7 @@ const DocCard = ({ label, presignedUrl, status, onApprove, onReject, kycStatus }
         <StatusChip status={status} />
       </Flex>
 
-      {presignedUrl ? (
-        <Link href={presignedUrl} isExternal color="blue.500" fontWeight="bold">
-          View Document <ExternalLinkIcon mx="2px" />
-        </Link>
-      ) : (
-        <Text color="gray.500">Not uploaded</Text>
-      )}
+      <KycDocumentLink url={presignedUrl} label={label} loading={urlsLoading} failed={urlsError} />
 
       <Flex mt={2} gap={2}>
         <Button
@@ -85,7 +78,7 @@ const DocCard = ({ label, presignedUrl, status, onApprove, onReject, kycStatus }
           colorScheme="green"
           zIndex={2}
           onClick={onApprove}
-          isDisabled={status === 'verified'}
+          isDisabled={status === 'verified' || !presignedUrl || urlsLoading || urlsError}
         >
           Approve
         </Button>
@@ -146,7 +139,7 @@ const UserKycPage = ({ userId }) => {
       .map(([_, value]) => value)
   }, [kyc])
 
-  const { data: presignedUrlsData, isLoading: urlsLoading } = usePresignedDownloadUrls({
+  const { data: presignedUrlsData, isLoading: urlsLoading, isError: urlsError } = usePresignedDownloadUrls({
     keys: docKeys,
   })
 
@@ -317,6 +310,8 @@ const UserKycPage = ({ userId }) => {
             key={doc.key}
             label={doc.label}
             presignedUrl={presignedUrlMap[kyc[doc.key]]}
+            urlsLoading={urlsLoading}
+            urlsError={urlsError}
             status={doc.status}
             onApprove={() => handleApproveDoc(doc.key)}
             onReject={(reason) => handleRejectDoc({ key: doc.key, reason })}

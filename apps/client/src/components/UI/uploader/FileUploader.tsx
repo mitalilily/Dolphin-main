@@ -280,6 +280,9 @@ const FileUploader: React.FC<FileUploaderProps> = ({
           })
 
           if (data?.inlineOnly) {
+            if (!allowInlineFallback) {
+              throw new Error('Document storage is unavailable. Please contact support and try again later.')
+            }
             uploaded.push(await toInlineUploadedFile(file))
             continue
           }
@@ -291,7 +294,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({
           // Upload directly to R2 using presigned URL - no credentials needed
           await axios.put(data.uploadUrl, file, {
             withCredentials: false, // Don't send credentials for presigned URL uploads
-            headers: { 'Content-Type': file.type },
+            headers: { 'Content-Type': file.type || 'application/octet-stream' },
             onUploadProgress: (e) => e.total && setProgress(Math.round((e.loaded * 100) / e.total)),
           })
 
@@ -323,11 +326,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({
         console.error(err)
         const uploadError = err as { response?: { status?: number }; message?: string }
         const httpStatus = uploadError?.response?.status
-        const shouldForceInlineFallback =
-          allowInlineFallback ||
-          httpStatus === 404 ||
-          httpStatus === 405 ||
-          /presigned upload url is missing or invalid/i.test(String(uploadError?.message || ''))
+        const shouldForceInlineFallback = allowInlineFallback
 
         if (shouldForceInlineFallback) {
           try {
@@ -349,7 +348,11 @@ const FileUploader: React.FC<FileUploaderProps> = ({
           }
         } else {
           toast.open({
-            message: 'Upload failed - check console.',
+            message: axios.isAxiosError(err) && !err.response
+              ? 'The document could not reach storage. Check your connection and try again. If it continues, contact support.'
+              : uploadError.message?.startsWith('Document storage')
+                ? uploadError.message
+                : 'Document upload failed. Please try again or contact support.',
             severity: 'error',
           })
         }

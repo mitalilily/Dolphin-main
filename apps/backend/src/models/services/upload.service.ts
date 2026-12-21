@@ -1,4 +1,4 @@
-import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
+import { GetObjectCommand, HeadObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import axios from 'axios'
 import { r2 } from '../../config/r2Client'
@@ -218,168 +218,50 @@ export const presignDownload = async (
     downloadName?: string
     disposition?: 'inline' | 'attachment'
     contentType?: string
+    checkExists?: boolean
   },
 ) => {
-  try {
-    if (!hasValidStorageConfig()) {
-      // Storage is optional in some environments; return original references instead of throwing.
-      if (typeof keyOrKeys === 'string') {
-        const value = keyOrKeys.trim()
-        return value || null
-      }
-      return keyOrKeys.map((value) => value?.trim()).filter((value): value is string => !!value)
-    }
+  const configured = hasValidStorageConfig()
+  const bucket = getBucketName()
+  const now = Date.now()
+  const resolve = async (reference: string): Promise<string | null> => {
+    const value = reference?.trim()
+    if (!value) return null
+    // Existing inline documents remain readable while new uploads use storage.
+    if (/^data:/i.test(value)) return value
+    const key = /^https?:\/\//i.test(value) ? extractKeyFromUrl(value, bucket) : value
+    if (!key) return value // External courier document URL.
+    if (!configured) return null
 
-    const bucket = getBucketName()
-    const now = Date.now()
-    const responseContentDisposition =
-      options?.disposition && options?.downloadName
-        ? `${options.disposition}; filename="${options.downloadName}"`
-        : undefined
-    const responseContentType = options?.contentType
-
-    if (typeof keyOrKeys === 'string') {
-      const value = keyOrKeys.trim()
-
-      // If empty, return null
-      if (!value) {
-        console.warn('⚠️ Empty key provided to presignDownload')
-        return null
-      }
-
-      // If it's a URL, try to extract the key and re-presign it (URLs expire)
-      if (/^https?:\/\//i.test(value)) {
-        const extractedKey = extractKeyFromUrl(value, bucket)
-        if (extractedKey) {
-          console.log(`🔄 Extracted key from URL: ${extractedKey}, regenerating presigned URL`)
-          const command = new GetObjectCommand({
-            Bucket: bucket,
-            Key: extractedKey,
-            ResponseContentDisposition: responseContentDisposition,
-            ResponseContentType: responseContentType,
-          })
-          const signedUrl = await getSignedUrl(r2, command, {
-            expiresIn: 60 * 60 * 24, // 24 hours
-          })
-          console.log(`✅ Presigned URL regenerated successfully for key: ${extractedKey}`)
-          return signedUrl
-        } else {
-          // If we can't extract key, it might be an external URL, return as-is but log warning
-          console.warn(`⚠️ Could not extract S3 key from URL, returning as-is: ${value}`)
-          return value
-        }
-      }
-
-      // Allow inline demo uploads (data URLs) to pass through without presigning
-      if (/^data:/i.test(value)) {
-        return value
-      }
-
-      // It's already a key, presign it
-      const cacheKey = presignCacheKey(bucket, value, options)
-      const cached = presignDownloadCache.get(cacheKey)
-      if (cached && cached.expiresAt - PRESIGN_CACHE_SAFETY_BUFFER_MS > now) {
-        return cached.url
-      }
-
-      console.log(`🔄 Presigning download URL for key: ${value} in bucket: ${bucket}`)
-      const command = new GetObjectCommand({
-        Bucket: bucket,
-        Key: value,
-        ResponseContentDisposition: responseContentDisposition,
-        ResponseContentType: responseContentType,
-      })
-      const signedUrl = await getSignedUrl(r2, command, {
-        expiresIn: PRESIGN_DOWNLOAD_EXPIRES_IN_SECONDS,
-      })
-      console.log(`✅ Presigned URL generated successfully for key: ${value}`)
-      presignDownloadCache.set(cacheKey, {
-        url: signedUrl,
-        expiresAt: now + PRESIGN_DOWNLOAD_EXPIRES_IN_SECONDS * 1000,
-      })
-      return signedUrl
-    }
-
-    // Handle array of keys
-    const urls = await Promise.all(
-      keyOrKeys.map(async (key) => {
-        const value = key?.trim()
-
-        if (!value) {
-          console.warn('⚠️ Empty key in array provided to presignDownload')
+    if (options?.checkExists) {
+      try {
+        await r2.send(new HeadObjectCommand({ Bucket: bucket, Key: key }))
+      } catch (error: any) {
+        if (error?.$metadata?.httpStatusCode === 404 || ['NotFound', 'NoSuchKey'].includes(error?.name)) {
           return null
         }
-
-        // If it's a URL, try to extract the key and re-presign it
-        if (/^https?:\/\//i.test(value)) {
-          const extractedKey = extractKeyFromUrl(value, bucket)
-          if (extractedKey) {
-            console.log(`🔄 Extracted key from URL: ${extractedKey}, regenerating presigned URL`)
-            const command = new GetObjectCommand({
-              Bucket: bucket,
-              Key: extractedKey,
-              ResponseContentDisposition: responseContentDisposition,
-              ResponseContentType: responseContentType,
-            })
-            const signedUrl = await getSignedUrl(r2, command, {
-              expiresIn: 60 * 60 * 24, // 24 hours
-            })
-            console.log(`✅ Presigned URL regenerated successfully for key: ${extractedKey}`)
-            return signedUrl
-          } else {
-            console.warn(`⚠️ Could not extract S3 key from URL, returning as-is: ${value}`)
-            return value
-          }
-        }
-
-        // Allow inline demo uploads (data URLs) to pass through without presigning
-        if (/^data:/i.test(value)) {
-          return value
-        }
-
-        // It's already a key, presign it
-        const cacheKey = presignCacheKey(bucket, value, options)
-        const cached = presignDownloadCache.get(cacheKey)
-        if (cached && cached.expiresAt - PRESIGN_CACHE_SAFETY_BUFFER_MS > now) {
-          return cached.url
-        }
-
-        console.log(`🔄 Presigning download URL for key: ${value} in bucket: ${bucket}`)
-        const command = new GetObjectCommand({
-          Bucket: bucket,
-          Key: value,
-          ResponseContentDisposition: responseContentDisposition,
-          ResponseContentType: responseContentType,
-        })
-        const signedUrl = await getSignedUrl(r2, command, {
-          expiresIn: PRESIGN_DOWNLOAD_EXPIRES_IN_SECONDS,
-        })
-        console.log(`✅ Presigned URL generated successfully for key: ${value}`)
-        presignDownloadCache.set(cacheKey, {
-          url: signedUrl,
-          expiresAt: now + PRESIGN_DOWNLOAD_EXPIRES_IN_SECONDS * 1000,
-        })
-        return signedUrl
-      }),
-    )
-
-    // Filter out null values
-    return urls.filter((url): url is string => url !== null)
-  } catch (error: any) {
-    // If it's a NoSuchKey error, log and return null instead of throwing
-    if (error?.code === 'NoSuchKey' || error?.message?.includes('NoSuchKey')) {
-      console.error('❌ File not found in S3/R2:', {
-        keys: keyOrKeys,
-        error: error?.message || error,
-      })
-      return typeof keyOrKeys === 'string' ? null : []
+        throw error
+      }
     }
-
-    console.error('❌ Error generating presigned download URL(s):', {
-      error: error?.message || error,
-      stack: error?.stack,
-      keys: keyOrKeys,
+    const cacheKey = presignCacheKey(bucket, key, options)
+    const cached = presignDownloadCache.get(cacheKey)
+    if (cached && cached.expiresAt - PRESIGN_CACHE_SAFETY_BUFFER_MS > now) return cached.url
+    const command = new GetObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      ResponseContentDisposition: options?.disposition && options?.downloadName
+        ? `${options.disposition}; filename="${options.downloadName.replace(/["\r\n]/g, '')}"`
+        : undefined,
+      ResponseContentType: options?.contentType,
     })
-    throw new Error(`Failed to generate presigned URL(s): ${error?.message || 'Unknown error'}`)
+    const signedUrl = await getSignedUrl(r2, command, { expiresIn: PRESIGN_DOWNLOAD_EXPIRES_IN_SECONDS })
+    presignDownloadCache.set(cacheKey, {
+      url: signedUrl,
+      expiresAt: now + PRESIGN_DOWNLOAD_EXPIRES_IN_SECONDS * 1000,
+    })
+    return signedUrl
   }
+  // Keep one result for every input. Removing nulls can display another person's
+  // document under the wrong label in consumers that map by array index.
+  return Array.isArray(keyOrKeys) ? Promise.all(keyOrKeys.map(resolve)) : resolve(keyOrKeys)
 }

@@ -268,11 +268,14 @@ export const AddBankAccountDialog: React.FC<DialogProps> = ({
                 </Typography>
                 <FileUploader
                   variant="button"
-                  accept="image/*"
-                  placeholder={watch('chequeImageKey' as keyof BankAccount)}
+                  accept="image/*,application/pdf"
+                  folderKey="bank-documents"
+                  placeholder={watch('chequeImageUrl') ? (
+                    <Typography variant="body2">Document attached: {watch('chequeImageKey' as keyof BankAccount)}</Typography>
+                  ) : undefined}
                   error={!!errors.chequeImageUrl}
                   onUploaded={(files) => {
-                    setValue('chequeImageUrl', files[0]?.url, {
+                    setValue('chequeImageUrl', files[0]?.key || files[0]?.url, {
                       shouldValidate: true,
                     })
                     setValue('chequeImageKey' as keyof BankAccount, files[0]?.key, {

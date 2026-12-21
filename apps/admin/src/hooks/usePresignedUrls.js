@@ -9,6 +9,6 @@ export const usePresignedDownloadUrls = ({ keys = [], enabled = true }) => {
       return getPresignedDownloadUrls(keys)
     },
     enabled: enabled && keys.length > 0,
-    staleTime: 1000 * 60 * 60 * 24, // 24 hours
+    staleTime: 1000 * 60 * 5,
   })
 }
