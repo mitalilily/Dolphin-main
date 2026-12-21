@@ -517,22 +517,20 @@ export const generateInvoicePDF = async (invoice: InvoiceData): Promise<Buffer> 
         [
           {
             stack: [
-              images.logo
-                ? { image: 'logo', width: 110, margin: [0, 0, 0, 6] }
-                : {
-                    text: sellerDisplayName || invoice.companyName || 'Seller',
-                    fontSize: 20,
-                    bold: true,
-                    color: '#000',
-                  },
+              {
+                text: sellerDisplayName || invoice.companyName || 'Seller',
+                fontSize: 20,
+                bold: true,
+                color: '#000',
+              },
               sellerDisplayName
                 ? { text: sellerDisplayName, fontSize: 10, color: '#000' }
                 : null,
               invoice.gstNumber
                 ? { text: `GSTIN: ${invoice.gstNumber}`, fontSize: 9, color: mutedTextColor }
                 : null,
-              images.platformLogo
-                ? { image: 'platformLogo', width: 60, margin: [0, 4, 0, 0] }
+              images.logo
+                ? { image: 'logo', width: 110, margin: [0, 4, 0, 0] }
                 : null,
             ].filter(Boolean),
             border: [false, false, false, false],
@@ -887,6 +885,9 @@ export const generateInvoicePDF = async (invoice: InvoiceData): Promise<Buffer> 
   // -------------------
   const contentThermal: any[] = [
     { text: invoice.companyName ?? 'Dolphin Enterprise', alignment: 'center', bold: true },
+    images.logo
+      ? { image: 'logo', width: 70, alignment: 'center', margin: [0, 3, 0, 3] }
+      : null,
     { text: 'TAX INVOICE', alignment: 'center', bold: true, margin: [0, 2, 0, 2] },
     {
       text: 'ORIGINAL FOR RECIPIENT',

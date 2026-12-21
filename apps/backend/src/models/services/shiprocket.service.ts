@@ -9909,7 +9909,7 @@ export const generateManifestService = async (params: {
 
             const { logoBuffer, signatureBuffer } = await loadInvoiceAssets(
               {
-                companyLogoKey: user?.companyLogo ?? undefined,
+                companyLogoKey: prefs?.logoFile || user?.companyLogo || undefined,
                 includeSignature: prefs?.includeSignature,
                 signatureFile: prefs?.signatureFile ?? undefined,
               },
@@ -10839,7 +10839,7 @@ export const generateManifestService = async (params: {
           const pickupPincode = pickupDetails?.pincode
           const { logoBuffer, signatureBuffer } = await loadInvoiceAssets(
             {
-              companyLogoKey: user?.companyLogo ?? undefined,
+              companyLogoKey: prefs?.logoFile || user?.companyLogo || undefined,
               includeSignature: prefs?.includeSignature,
               signatureFile: prefs?.signatureFile ?? undefined,
             },

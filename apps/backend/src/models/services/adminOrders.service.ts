@@ -466,6 +466,7 @@ export const regenerateOrderDocumentsServiceAdmin = async ({
   regenerateManifest = false,
   expectedUserId,
   allowUnmanifestedDocuments = false,
+  preserveInvoiceMetadata = false,
 }: {
   orderId: string
   regenerateLabel?: boolean
@@ -473,6 +474,7 @@ export const regenerateOrderDocumentsServiceAdmin = async ({
   regenerateManifest?: boolean
   expectedUserId?: string
   allowUnmanifestedDocuments?: boolean
+  preserveInvoiceMetadata?: boolean
 }) => {
   if (!regenerateLabel && !regenerateInvoice && !regenerateManifest) {
     throw new Error('At least one document must be selected for regeneration')
@@ -540,8 +542,14 @@ export const regenerateOrderDocumentsServiceAdmin = async ({
       prefix: prefs?.prefix ?? undefined,
       suffix: prefs?.suffix ?? undefined,
     })
-    const invoiceDateDisplay = dayjs().format('DD MMM YYYY')
-    const invoiceDateStored = dayjs().format('YYYY-MM-DD')
+    const existingInvoiceDate = (order as any)?.invoice_date
+    const invoiceDateDisplay =
+      preserveInvoiceMetadata && existingInvoiceDate && dayjs(existingInvoiceDate).isValid()
+        ? dayjs(existingInvoiceDate).format('DD MMM YYYY')
+        : dayjs().format('DD MMM YYYY')
+    const invoiceDateStored = preserveInvoiceMetadata
+      ? existingInvoiceDate || dayjs().format('YYYY-MM-DD')
+      : dayjs().format('YYYY-MM-DD')
     const pickupDetails = normalizePickupDetails(order.pickup_details)
     const pickupPincode = pickupDetails?.pincode
 
@@ -571,19 +579,22 @@ export const regenerateOrderDocumentsServiceAdmin = async ({
     const products = normalizeProducts(order.products, toNumber(order.order_amount))
     const { logoBuffer, signatureBuffer } = await loadInvoiceAssets(
       {
-        companyLogoKey: companyInfo.companyLogoUrl ?? undefined,
+        companyLogoKey: prefs?.logoFile || companyInfo.companyLogoUrl || undefined,
         includeSignature: prefs?.includeSignature,
         signatureFile: prefs?.signatureFile ?? undefined,
       },
       order.order_number || String(order.id),
     )
 
-    const invoiceAmount =
+    const calculatedInvoiceAmount =
       toNumber(order.order_amount) +
       toNumber(order.shipping_charges) +
       toNumber((order as any).gift_wrap) +
       toNumber((order as any).transaction_fee) -
       (toNumber((order as any).discount) + toNumber((order as any).prepaid_amount))
+    const invoiceAmount = preserveInvoiceMetadata && (order as any)?.invoice_amount != null
+      ? toNumber((order as any).invoice_amount)
+      : calculatedInvoiceAmount
 
     generatedInvoiceData = {
       number: invoiceNumber,

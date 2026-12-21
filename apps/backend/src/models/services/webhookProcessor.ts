@@ -307,7 +307,7 @@ const generateInvoiceForOrderWebhook = async (
 
     const { logoBuffer, signatureBuffer } = await loadInvoiceAssets(
       {
-        companyLogoKey: user?.companyLogo,
+        companyLogoKey: prefs?.logoFile || user?.companyLogo,
         includeSignature: prefs?.includeSignature,
         signatureFile: prefs?.signatureFile,
       },
