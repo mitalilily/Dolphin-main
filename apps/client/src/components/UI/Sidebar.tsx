@@ -34,7 +34,6 @@ import { RiSettings2Fill } from 'react-icons/ri'
 import { TbInvoice, TbReportAnalytics, TbTransactionRupee } from 'react-icons/tb'
 import { NavLink, useLocation } from 'react-router-dom'
 
-import BrandLogo from '../brand/BrandLogo'
 import type { JSX } from '@emotion/react/jsx-runtime'
 import { preloadRouteModule } from '../../routes/routePreload'
 import { brand, brandGradients } from '../../theme/brand'
@@ -439,11 +438,16 @@ export default function Sidebar({ role = 'customer', pinned, hovered, setHovered
             border: `1px solid ${alpha('#FFFFFF', 0.6)}`,
           }}
         >
-          <BrandLogo
-            compact={!isSidebarExpanded}
+          <Box
+            component="img"
+            src="/logo/dolphin-logo-transparent.png"
+            alt="Dolphin mark"
             sx={{
-              width: isSidebarExpanded ? 160 : 38,
-              alignSelf: isSidebarExpanded ? 'flex-start' : 'center',
+              width: isSidebarExpanded ? 120 : 42,
+              height: isSidebarExpanded ? 72 : 36,
+              objectFit: 'cover',
+              objectPosition: 'top',
+              alignSelf: 'center',
             }}
           />
           {isSidebarExpanded && (
