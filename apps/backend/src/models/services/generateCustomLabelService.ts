@@ -236,7 +236,6 @@ export async function generateLabelForOrder(order: any, userId: string, tx: any 
   const showCodBanner = isEnabled(settings.order_info?.cod)
   const showTerms = isEnabled(settings.order_info?.terms)
   const showCustomerPhone = isEnabled(settings.order_info?.customerPhone)
-  const showBrandName = isEnabled(settings.shipper_info?.sellerBrandName)
   const showShipperAddress = isEnabled(settings.shipper_info?.shipperAddress)
   const showShipperPhone = isEnabled(settings.shipper_info?.shipperPhone)
   const showShipperGst = isEnabled(settings.shipper_info?.gstin)
@@ -357,28 +356,17 @@ export async function generateLabelForOrder(order: any, userId: string, tx: any 
     return text.length > max ? `${text.slice(0, max)}...` : text
   }
 
-  const sellerBrandName =
-    profileOfUser?.companyInfo?.companyName ||
-    profileOfUser?.companyInfo?.displayName ||
-    pickup?.warehouse_name ||
-    ''
   const normalizedSortCode = String(order?.sort_code ?? '').trim()
 
+  const courierName = String(
+    order?.courier_partner || order?.courier_name || order?.courierName || order?.carrier_name || '',
+  ).trim()
   const headerLeftStack: any[] = []
   if (showBrandLogo && images.logo) {
     headerLeftStack.push({ image: 'logo', width: 44, margin: [0, 0, 0, 2] })
   }
-  if (showBrandName && sellerBrandName) {
-    headerLeftStack.push({
-      text: trimText(sellerBrandName, 40),
-      bold: true,
-      fontSize: 9,
-      color: primaryColor,
-      margin: [0, 0, 0, 2],
-    })
-  }
   headerLeftStack.push({
-    text: (order.courier_partner || 'Courier').toUpperCase(),
+    text: `Courier: ${(courierName || 'Courier').toUpperCase()}`,
     fontSize: 8,
     color: '#334155',
     bold: true,

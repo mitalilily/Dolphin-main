@@ -614,6 +614,7 @@ export const generateInvoicePDF = async (invoice: InvoiceData): Promise<Buffer> 
 
     const shipmentRows = [
       ['Order ID', invoice.orderId || invoiceNumber],
+      ['Courier', invoice.courierName || invoice.courierPartner || invoice.serviceType || '-'],
       ['AWB Number', invoice.awbNumber || '-'],
       ['Pickup Pincode', invoice.pickupPincode || '-'],
       ['Delivery Pincode', invoice.deliveryPincode || invoice.buyerPincode || '-'],
@@ -898,6 +899,12 @@ export const generateInvoicePDF = async (invoice: InvoiceData): Promise<Buffer> 
         ],
       },
       layout: borderLayout,
+      margin: [0, 0, 0, 4],
+    },
+    {
+      text: `Courier: ${invoice.courierName || invoice.courierPartner || invoice.serviceType || '-'}`,
+      alignment: 'center',
+      bold: true,
       margin: [0, 0, 0, 4],
     },
     {
