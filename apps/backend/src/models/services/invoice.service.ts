@@ -6,6 +6,7 @@ import { db } from '../client'
 import { invoices } from '../schema/invoices'
 import { getAdminInvoicePreferences } from './invoicePreferences.service'
 import { loadPlatformLogoDataUrl } from './platformLogo.service'
+import { resolveCourierDisplayName } from './courierDisplayName.service'
 // Product + Invoice types
 // ----------------------
 export interface Product {
@@ -52,6 +53,7 @@ interface InvoiceData {
   orderId?: string
   awbNumber?: string
   courierPartner?: string
+  courierProvider?: string
   serviceType?: string
   pickupPincode?: string
   deliveryPincode?: string
@@ -72,6 +74,11 @@ interface InvoiceData {
 // Generate Invoice PDF
 // ----------------------
 export const generateInvoicePDF = async (invoice: InvoiceData): Promise<Buffer> => {
+  const courierDisplayName = await resolveCourierDisplayName(
+    invoice.courierId,
+    invoice.courierProvider,
+    invoice.courierName || invoice.courierPartner,
+  )
   const fonts = {
     Helvetica: {
       normal: 'Helvetica',
@@ -614,7 +621,7 @@ export const generateInvoicePDF = async (invoice: InvoiceData): Promise<Buffer> 
 
     const shipmentRows = [
       ['Order ID', invoice.orderId || invoiceNumber],
-      ['Courier', invoice.courierName || invoice.courierPartner || invoice.serviceType || '-'],
+      ['', courierDisplayName || '-'],
       ['AWB Number', invoice.awbNumber || '-'],
       ['Pickup Pincode', invoice.pickupPincode || '-'],
       ['Delivery Pincode', invoice.deliveryPincode || invoice.buyerPincode || '-'],
@@ -902,7 +909,7 @@ export const generateInvoicePDF = async (invoice: InvoiceData): Promise<Buffer> 
       margin: [0, 0, 0, 4],
     },
     {
-      text: `Courier: ${invoice.courierName || invoice.courierPartner || invoice.serviceType || '-'}`,
+      text: courierDisplayName || '-',
       alignment: 'center',
       bold: true,
       margin: [0, 0, 0, 4],

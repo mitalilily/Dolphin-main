@@ -608,6 +608,7 @@ export const regenerateOrderDocumentsServiceAdmin = async ({
       prepaidAmount: toNumber((order as any).prepaid_amount),
       courierName: (order as any).courier_partner ?? '',
       courierId: String((order as any).courier_id ?? ''),
+      courierProvider: order.integration_type ?? '',
       logoBuffer,
       orderType: (order.order_type as 'prepaid' | 'cod') || 'prepaid',
       courierCod: order.order_type === 'cod' ? toNumber((order as any).cod_charges) : 0,

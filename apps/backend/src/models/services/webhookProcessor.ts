@@ -375,6 +375,7 @@ const generateInvoiceForOrderWebhook = async (
       prepaidAmount: Number(order.prepaid_amount) ?? 0,
       courierName: order.courier_partner ?? '',
       courierId: order.courier_id?.toString() ?? '',
+      courierProvider: order.integration_type ?? '',
       logoBuffer,
       orderType: order?.order_type as 'prepaid' | 'cod',
       courierCod: order?.order_type === 'cod' ? Number(order?.cod_charges ?? 0) : 0,

@@ -8,6 +8,7 @@ import { db } from '../client'
 import { labelPreferences } from '../schema/labelPreferences'
 import { userProfiles } from '../schema/userProfile'
 import { getAdminInvoicePreferences } from './invoicePreferences.service'
+import { resolveCourierDisplayName } from './courierDisplayName.service'
 import { loadPlatformLogoDataUrl } from './platformLogo.service'
 import { presignDownload, presignUpload } from './upload.service'
 
@@ -358,15 +359,17 @@ export async function generateLabelForOrder(order: any, userId: string, tx: any 
 
   const normalizedSortCode = String(order?.sort_code ?? '').trim()
 
-  const courierName = String(
-    order?.courier_partner || order?.courier_name || order?.courierName || order?.carrier_name || '',
-  ).trim()
+  const courierName = await resolveCourierDisplayName(
+    order?.courier_id,
+    order?.integration_type,
+    order?.courier_partner || order?.courier_name || order?.courierName || order?.carrier_name,
+  )
   const headerLeftStack: any[] = []
   if (showBrandLogo && images.logo) {
     headerLeftStack.push({ image: 'logo', width: 44, margin: [0, 0, 0, 2] })
   }
   headerLeftStack.push({
-    text: `Courier: ${(courierName || 'Courier').toUpperCase()}`,
+    text: (courierName || 'Courier').toUpperCase(),
     fontSize: 8,
     color: '#334155',
     bold: true,
