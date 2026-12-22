@@ -1,7 +1,7 @@
 // services/webhookProcessor.ts
 import axios from 'axios'
 import dayjs from 'dayjs'
-import { and, eq, gt, isNotNull, sql } from 'drizzle-orm'
+import { and, eq, gt, isNotNull, or, sql } from 'drizzle-orm'
 import { sendWebhookEvent } from '../../services/webhookDelivery.service'
 import { db } from '../client'
 import { b2c_orders } from '../schema/b2cOrders'
@@ -35,6 +35,7 @@ import { syncShopifyStatusForLocalOrder } from './shopify.service'
 import { computeB2CFreightForOrder } from './shiprocket.service'
 import { generateLabelForOrder } from './generateCustomLabelService'
 import { isOrderManifestedForDocuments } from '../../utils/orderSanitizer'
+import { sumRecordedWalletDebits } from '../../utils/cancellationRefund'
 
 const WEBHOOK_INVOICE_UPLOAD_TIMEOUT_MS = 60000
 
@@ -667,37 +668,30 @@ export async function applyCancellationRefundOnce(
       and(
         eq(walletTransactions.wallet_id, wallet.id),
         eq(walletTransactions.type, 'debit'),
-        eq(walletTransactions.ref, order.id),
+        or(
+          eq(walletTransactions.ref, order.id),
+          sql`${walletTransactions.meta}->>'order_number' = ${order.order_number}`,
+        ),
       ),
     )
 
-  const originalWalletDebit = debitTransactions.reduce(
-    (sum: number, transaction: any) => sum + Number(transaction.amount ?? 0),
-    0,
-  )
-
-  let refundAmount = originalWalletDebit
-  if (refundAmount <= 0) {
-    if (order.order_type === 'prepaid') {
-      const orderAmount = Number(order.order_amount ?? 0)
-      refundAmount = orderAmount + freightCharges + otherCharges
-    } else {
-      refundAmount = freightCharges + otherCharges + codCharges
-    }
-  }
+  const originalWalletDebit = sumRecordedWalletDebits(debitTransactions)
+  const refundAmount = originalWalletDebit
 
   if (refundAmount <= 0) {
-    console.warn(`⚠️ No refundable amount resolved for cancelled order ${order.order_number}`, {
-      source,
-      order_type: order.order_type,
-      order_amount: Number(order.order_amount ?? 0),
-      freight_charges: freightCharges,
-      other_charges: otherCharges,
-      cod_charges: codCharges,
-      original_wallet_debit: originalWalletDebit,
-      debit_transactions_found: debitTransactions.length,
-      debit_reasons: debitTransactions.map((transaction: any) => transaction.reason),
-    })
+    console.warn(
+      `Skipping cancellation refund because no wallet debit was recorded for order ${order.order_number}`,
+      {
+        source,
+        order_type: order.order_type,
+        freight_charges: freightCharges,
+        other_charges: otherCharges,
+        cod_charges: codCharges,
+        original_wallet_debit: originalWalletDebit,
+        debit_transactions_found: debitTransactions.length,
+        debit_reasons: debitTransactions.map((transaction: any) => transaction.reason),
+      },
+    )
     return 0
   }
 
