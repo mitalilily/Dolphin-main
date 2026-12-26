@@ -10,6 +10,7 @@ import {
 } from './weightReconciliationEmails'
 import { pollEkartTracking } from './ekartTracking'
 import { pollTruxcargoTracking } from './truxcargoTracking'
+import { pollQuickpostTracking } from './quickpostTracking'
 
 if (razorpayWalletTopupsEnabled) {
   cron.schedule('*/20 * * * *', async () => {
@@ -57,6 +58,11 @@ cron.schedule('*/15 * * * *', async () => {
   } catch (err) {
     console.error('[Cron] Ekart tracking poll failed:', err)
   }
+})
+
+cron.schedule('*/15 * * * *', async () => {
+  try { await pollQuickpostTracking() }
+  catch (error) { console.error('[Cron] Courier tracking poll failed:', error) }
 })
 
 cron.schedule('*/5 * * * *', async () => {

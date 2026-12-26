@@ -12,16 +12,21 @@ import {
 import { ShiprocketCourierService } from '../../src/models/services/couriers/shiprocket.service'
 import { ShipmozoService } from '../../src/models/services/couriers/shipmozo.service'
 import { TruxcargoService } from '../../src/models/services/couriers/truxcargo.service'
+import { QuickpostService, quickpostLocalCourierId } from '../../src/models/services/couriers/quickpost.service'
 
 describe('unified courier workflow capabilities', () => {
   afterEach(() => {
     jest.restoreAllMocks()
   })
 
-  it('publishes workflow capabilities for the four active providers', () => {
+  it('publishes workflow capabilities for the active providers', () => {
     const providers = getAllCourierCapabilities().map((item) => item.provider).sort()
 
-    expect(providers).toEqual(['icarry', 'shipmozo', 'shiprocket', 'truxcargo'])
+    expect(providers).toEqual(['icarry', 'quickpost', 'shipmozo', 'shiprocket', 'truxcargo'])
+    expect(getCourierCapabilities('quickpost')).toMatchObject({
+      trackingKey: 'awb', labelAvailableAfter: 'generateAwb',
+      actions: expect.objectContaining({ generateManifest: 'provider_api' }),
+    })
     expect(getCourierCapabilities('icarry')).toMatchObject({
       flowType: 'TYPE_C_MANIFEST_OR_BOOKING_BEFORE_PICKUP',
       trackingKey: 'shipment_id',
@@ -41,6 +46,17 @@ describe('unified courier workflow capabilities', () => {
       labelAvailableAfter: 'generateManifest',
       cancellationKey: 'order_id_plus_awb',
     })
+  })
+
+  it('keeps courier services distinct when the provider reuses a courier ID', async () => {
+    expect(quickpostLocalCourierId('03', 'Dtdc Surface'))
+      .not.toBe(quickpostLocalCourierId('03', 'Dtdc Air'))
+    const book = jest.spyOn(QuickpostService.prototype, 'book')
+      .mockResolvedValue({ data: { awb_number: 'AWB-123' } })
+    const client = getUnifiedCourierClient('quickpost')
+    await expect(client.generateAwb({ orderId: '100', courierId: '03', courierServiceName: 'Dtdc Air' }))
+      .resolves.toMatchObject({ data: { awb_number: 'AWB-123' } })
+    expect(book).toHaveBeenCalledWith('100', '03', 'Dtdc Air')
   })
 
   it('turns Shiprocket shipment creation into a pending-AWB provider order', async () => {

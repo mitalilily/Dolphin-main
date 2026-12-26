@@ -80,6 +80,7 @@ export type B2CFormData = {
     | 'icarry'
     | 'shiprocket'
     | 'truxcargo'
+    | 'quickpost'
     | 'ekart'
   pickupAddress?: string
   pickupLocationPOCName?: string

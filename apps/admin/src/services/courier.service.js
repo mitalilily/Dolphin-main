@@ -183,3 +183,21 @@ export const updateTruxcargoCredentials = async (payload) => {
   if (!data?.success) throw new Error('Failed to update Truxcargo credentials')
   return data.data
 }
+
+export const updateQuickpostCredentials = async (payload) => {
+  const { data } = await api.put('/admin/couriers/credentials/quickpost', payload)
+  if (!data?.success) throw new Error(data?.message || 'Could not save credentials')
+  return data.data
+}
+
+export const verifyQuickpostCredentials = async () => {
+  const { data } = await api.post('/admin/couriers/quickpost/verify')
+  if (!data?.success) throw new Error(data?.message || 'Connection failed')
+  return data
+}
+
+export const syncQuickpostCatalog = async () => {
+  const { data } = await api.post('/admin/couriers/quickpost/sync')
+  if (!data?.success) throw new Error(data?.message || 'Courier sync failed')
+  return data.data
+}

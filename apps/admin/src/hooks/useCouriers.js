@@ -15,6 +15,7 @@ import {
   updateEkartCredentials,
   updateIcarryCredentials,
   updateTruxcargoCredentials,
+  updateQuickpostCredentials,
   updateShiprocketCredentials,
   updateShipmozoCredentials,
   updateXpressbeesCredentials,
@@ -117,6 +118,14 @@ export const useCourierCredentials = () => {
     queryKey: ['courierCredentials'],
     queryFn: fetchCourierCredentials,
     staleTime: 60 * 1000,
+  })
+}
+
+export const useUpdateQuickpostCredentials = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: updateQuickpostCredentials,
+    onSuccess: () => queryClient.invalidateQueries(['courierCredentials']),
   })
 }
 

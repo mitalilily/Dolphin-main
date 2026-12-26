@@ -82,6 +82,7 @@ const B2C_CANCEL_PROVIDERS = new Set([
   'shiprocket',
   'truxcargo',
   'icarry',
+  'quickpost',
 ])
 
 export const isHttpUrl = (value?: string | null) => typeof value === 'string' && /^https?:\/\//i.test(value)
@@ -101,6 +102,8 @@ export const hasManifestDocument = (order: BulkOrderDocumentShape) =>
 export const getB2CManifestProvider = (order: BulkOrderDocumentShape) => {
   const integrationType = String(order.integration_type || '').trim().toLowerCase()
   const courierPartner = String(order.courier_partner || '').trim().toLowerCase()
+
+  if (integrationType === 'quickpost') return 'quickpost'
 
   if (integrationType.includes('shiprocket') || courierPartner.includes('shiprocket')) {
     return 'shiprocket'
@@ -155,6 +158,8 @@ export const getB2CCancelProvider = (order: BulkOrderDocumentShape) => {
   const integrationType = String(order.integration_type || '').trim().toLowerCase()
   const courierPartner = String(order.courier_partner || '').trim().toLowerCase()
   const providerText = `${integrationType} ${courierPartner}`
+
+  if (integrationType === 'quickpost') return 'quickpost'
 
   if (providerText.includes('shiprocket')) return 'shiprocket'
   if (providerText.includes('truxcargo')) return 'truxcargo'

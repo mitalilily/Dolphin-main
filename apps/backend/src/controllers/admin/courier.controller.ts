@@ -25,6 +25,8 @@ import { ShiprocketCourierService } from '../../models/services/couriers/shiproc
 import { ShipmozoService } from '../../models/services/couriers/shipmozo.service'
 import { TruxcargoService } from '../../models/services/couriers/truxcargo.service'
 import { XpressbeesService } from '../../models/services/couriers/xpressbees.service'
+import { QUICKPOST_API_BASE, QuickpostService } from '../../models/services/couriers/quickpost.service'
+import { syncQuickpostCouriers } from '../../models/services/couriers/quickpostCatalog.service'
 import { pollTruxcargoTracking } from '../../crons/truxcargoTracking'
 import { fetchAvailableCouriersWithRatesAdmin } from '../../models/services/shiprocket.service'
 import { courier_credentials } from '../../models/schema/courierCredentials'
@@ -649,6 +651,10 @@ export const getCourierCredentialsController = async (req: Request, res: Respons
         apiKeyMasked: '',
         clientId: '',
       },
+      quickpost: {
+        provider: 'quickpost', apiBase: QUICKPOST_API_BASE,
+        email: '', userId: '', hasPassword: false,
+      },
     }
 
     const data = rows.reduce<Record<string, any>>((acc, row) => {
@@ -745,6 +751,12 @@ export const getCourierCredentialsController = async (req: Request, res: Respons
             ? `${apiKey.slice(0, 4)}${'*'.repeat(Math.max(apiKey.length - 8, 0))}${apiKey.slice(-4)}`
             : '',
           clientId: row.clientId || '',
+        }
+      } else if (provider === 'quickpost') {
+        acc.quickpost = {
+          provider: 'quickpost', apiBase: row.apiBase || QUICKPOST_API_BASE,
+          email: row.username || '', userId: row.clientId || '',
+          hasPassword: Boolean((row.password || '').trim()),
         }
       }
       return acc
@@ -1431,6 +1443,65 @@ export const updateIcarryCredentialsController = async (req: Request, res: Respo
   } catch (err) {
     console.error(err)
     res.status(500).json({ success: false, message: 'Failed to update iCarry credentials' })
+  }
+}
+
+export const updateQuickpostCredentialsController = async (req: Request, res: Response) => {
+  const email = String(req.body?.email || '').trim()
+  const password = typeof req.body?.password === 'string' ? req.body.password.trim() : ''
+  const userId = String(req.body?.userId || '').trim()
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(userId)) {
+    return res.status(400).json({ success: false, message: 'Account email and six-digit user ID are required' })
+  }
+  try {
+    const [existing] = await db.select({ password: courier_credentials.password })
+      .from(courier_credentials).where(eq(courier_credentials.provider, 'quickpost')).limit(1)
+    if (!password && !existing?.password) {
+      return res.status(400).json({ success: false, message: 'Account password is required' })
+    }
+    await db.insert(courier_credentials).values({
+      provider: 'quickpost', apiBase: QUICKPOST_API_BASE,
+      username: email, password: password || existing?.password || '', clientId: userId,
+    }).onConflictDoUpdate({ target: courier_credentials.provider, set: {
+      apiBase: QUICKPOST_API_BASE, username: email,
+      password: password || existing?.password || '', clientId: userId, updatedAt: new Date(),
+    } })
+    QuickpostService.clearToken()
+    return res.json({ success: true, data: { email, userId, hasPassword: true } })
+  } catch (error: any) {
+    console.error('[Courier credentials] save failed', error)
+    return res.status(500).json({ success: false, message: 'Could not save courier credentials' })
+  }
+}
+
+export const verifyQuickpostController = async (_req: Request, res: Response) => {
+  try {
+    const service = new QuickpostService()
+    await service.testAuthentication()
+    return res.json({ success: true, message: 'Courier account connected' })
+  } catch (error: any) {
+    return res.status(error?.statusCode || 502).json({ success: false, message: error?.message || 'Connection failed' })
+  }
+}
+
+export const syncQuickpostCouriersController = async (_req: Request, res: Response) => {
+  try {
+    const service = new QuickpostService()
+    // The provider has no all-couriers endpoint; collect services from representative routes.
+    const routes = [
+      ['110001', '400001'], ['400001', '560001'], ['560001', '700001'],
+      ['700001', '110001'], ['751001', '600001'],
+    ]
+    const quotes = await Promise.allSettled(routes.flatMap(([pickUpPincode, deliveryPincode]) =>
+      ['COD', 'Prepaid'].map((paymentType) => service.quote({ pickUpPincode, deliveryPincode,
+        applicableWeight: 0.5, length: 10, width: 10, height: 10,
+        paymentType, declaredValue: 1000 }))))
+    const found = quotes.flatMap((result) => result.status === 'fulfilled' ? result.value : [])
+    if (!found.length) throw new Error('No courier services returned. Check API access and account KYC.')
+    const count = await syncQuickpostCouriers(found)
+    return res.json({ success: true, data: { count } })
+  } catch (error: any) {
+    return res.status(error?.statusCode || 502).json({ success: false, message: error?.message || 'Courier sync failed' })
   }
 }
 

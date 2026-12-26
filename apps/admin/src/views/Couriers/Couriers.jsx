@@ -331,6 +331,7 @@ const Couriers = () => {
             <option value="shiprocket">Shiprocket</option>
             <option value="truxcargo">Truxcargo</option>
             <option value="icarry">iCarry</option>
+            <option value="quickpost">QuickPost</option>
           </Select>
           {(filters.search || filters.serviceProvider) && (
             <Button
@@ -589,6 +590,7 @@ const Couriers = () => {
             <option value="shiprocket">Shiprocket</option>
             <option value="truxcargo">Truxcargo</option>
             <option value="icarry">iCarry</option>
+            <option value="quickpost">QuickPost</option>
           </Select>
 
           <FormControl>

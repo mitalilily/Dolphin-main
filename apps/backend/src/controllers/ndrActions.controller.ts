@@ -6,6 +6,7 @@ import { ndr_events } from '../models/schema/ndr'
 import { DelhiveryService } from '../models/services/couriers/delhivery.service'
 import { EkartService } from '../models/services/couriers/ekart.service'
 import { XpressbeesService } from '../models/services/couriers/xpressbees.service'
+import { QuickpostService } from '../models/services/couriers/quickpost.service'
 import { recordNdrEvent } from '../models/services/ndr.service'
 
 // Provider values are trusted from orders (integration_type: 'delhivery')
@@ -203,6 +204,27 @@ export const ndrReattemptController = async (req: Request, res: Response) => {
     }
 
     // Branch by provider
+
+    if (provider === 'quickpost') {
+      const wb = awb || order.awb_number
+      if (!wb) return res.status(400).json({ success: false, message: 'AWB is required' })
+      if (alternateAddress) return res.status(400).json({ success: false, message: 'Address changes are unavailable for this courier' })
+      const response = await new QuickpostService().createNdrAction({
+        awb_number: wb, action: 'RE-ATTEMPT', comments,
+        scheduled_delivery_date: nextAttemptDate,
+        ...(alternateNumber ? { phone: String(alternateNumber).replace(/\D/g, '').slice(-10) } : {}),
+      })
+      if (response?.success === false) {
+        return res.status(502).json({ success: false, message: 'Courier did not accept the reattempt request' })
+      }
+      await recordNdrEvent({ orderId: order.id, userId: order.user_id, awbNumber: wb,
+        status: 'ndr_action', reason: 'merchant_reattempt_requested', remarks: 'reattempt',
+        attachmentKey, attachmentName, attachmentMime,
+        payload: { source: 'merchant', courier: order.courier_partner,
+          action: 'RE-ATTEMPT', next_attempt_date: nextAttemptDate, comments, response },
+      })
+      return res.status(200).json({ success: true, data: response })
+    }
 
     if (provider === 'icarry') {
       const wb = awb || order.awb_number

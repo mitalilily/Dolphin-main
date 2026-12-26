@@ -8,6 +8,7 @@ import { ShiprocketCourierService } from './couriers/shiprocket.service'
 import { ShipmozoService } from './couriers/shipmozo.service'
 import { TruxcargoService } from './couriers/truxcargo.service'
 import { XpressbeesService } from './couriers/xpressbees.service'
+import { QuickpostService } from './couriers/quickpost.service'
 import { applyCancellationRefundOnce } from './webhookProcessor'
 
 const isAlreadyCancelledProviderMessage = (message: unknown) => {
@@ -72,10 +73,10 @@ export async function cancelOrderShipment(orderId: string, userId: string) {
     throw new Error(`Order with status "${order.order_status}" cannot be cancelled`)
   }
 
-  if (!['delhivery', 'ekart', 'xpressbees', 'shipmozo', 'shiprocket', 'truxcargo', 'icarry'].includes(integration)) {
+  if (!['delhivery', 'ekart', 'xpressbees', 'shipmozo', 'shiprocket', 'truxcargo', 'icarry', 'quickpost'].includes(integration)) {
     console.error('❌ Unsupported integration type:', { orderId, integration })
     throw new Error(
-      'Only Delhivery, Ekart, Xpressbees, Shipmozo, Shiprocket, Truxcargo and iCarry are supported for cancellation',
+      'This courier does not support cancellation',
     )
   }
 
@@ -129,6 +130,8 @@ export async function cancelOrderShipment(orderId: string, userId: string) {
   } else if (integration === 'shiprocket') {
     const svc = new ShiprocketCourierService()
     cancellationResult = await svc.cancelShipmentByAwbs({ awbs: [awbNumber] })
+  } else if (integration === 'quickpost') {
+    cancellationResult = await new QuickpostService().cancel(awbNumber)
   } else if (integration === 'truxcargo') {
     const svc = new TruxcargoService()
     cancellationResult = await svc.cancelOrder({ waybill: awbNumber })

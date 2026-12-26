@@ -63,6 +63,13 @@ export type TruxcargoConfig = {
   apiKey?: string
 }
 
+export type QuickpostConfig = {
+  apiBase?: string
+  email?: string
+  password?: string
+  userId?: string
+}
+
 export type SmartshipConfig = {
   username?: string
   password?: string
@@ -91,6 +98,7 @@ export type CourierConfig =
   | ShiprocketConfig
   | IcarryConfig
   | TruxcargoConfig
+  | QuickpostConfig
 
 export interface CourierCredentialsUpsertPayload {
   serviceProvider: ServiceProviderId
@@ -176,6 +184,9 @@ const hasEnvForProviderAndType = (provider: ServiceProviderId, _type: BusinessTy
       process.env.TRUXCARGO_USER_ID ||
       process.env.TRUXCARGO_API_KEY
     )
+  }
+  if (provider === 'quickpost') {
+    return !!(process.env.QUICKPOST_EMAIL && process.env.QUICKPOST_PASSWORD)
   }
   return false
 }
@@ -265,6 +276,14 @@ const buildConfigFromRow = (provider: ServiceProviderId, row: typeof courierCred
     }
     return cfg
   }
+  if (provider === 'quickpost') {
+    return {
+      apiBase: normalize(row.apiBase),
+      email: normalize(row.username),
+      password: normalize(row.password),
+      userId: normalize(row.clientId),
+    } as QuickpostConfig
+  }
 
   const cfg: XpressbeesConfig = {
     apiBase: normalize(row.apiBase),
@@ -294,6 +313,9 @@ const rowHasUsableCredentials = (
   }
   if (provider === 'truxcargo') {
     return Boolean(apiKey)
+  }
+  if (provider === 'quickpost') {
+    return Boolean(username && password)
   }
 
   return Boolean(apiBase || apiKey || clientId || username || password)

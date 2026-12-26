@@ -7,6 +7,7 @@ export const KNOWN_COURIER_PROVIDERS = [
   'shiprocket',
   'truxcargo',
   'icarry',
+  'quickpost',
 ] as const
 
 export const ADMIN_SUPPORTED_COURIER_PROVIDERS = [
@@ -17,6 +18,7 @@ export const ADMIN_SUPPORTED_COURIER_PROVIDERS = [
   'shiprocket',
   'truxcargo',
   'icarry',
+  'quickpost',
 ] as const
 
 export type KnownCourierProvider = (typeof KNOWN_COURIER_PROVIDERS)[number]

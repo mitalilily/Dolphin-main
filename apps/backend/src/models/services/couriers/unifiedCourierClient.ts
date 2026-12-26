@@ -3,8 +3,9 @@ import { IcarryService } from './icarry.service'
 import { ShipmozoService } from './shipmozo.service'
 import { ShiprocketCourierService } from './shiprocket.service'
 import { TruxcargoService } from './truxcargo.service'
+import { QuickpostService } from './quickpost.service'
 
-export type UnifiedCourierProvider = 'shiprocket' | 'shipmozo' | 'icarry' | 'truxcargo'
+export type UnifiedCourierProvider = 'shiprocket' | 'shipmozo' | 'icarry' | 'truxcargo' | 'quickpost'
 
 export type UnifiedCourierFlowType =
   | 'TYPE_A_AUTO_PICKUP_ON_CREATE'
@@ -61,6 +62,20 @@ export interface UnifiedCourierClient {
 }
 
 const COURIER_CAPABILITIES: Record<UnifiedCourierProvider, UnifiedCourierCapabilities> = {
+  quickpost: {
+    provider: 'quickpost', displayName: 'QuickPost', flowType: 'TYPE_B_CREATE_PLUS_PICKUP',
+    trackingKey: 'awb', primaryExternalId: 'order_id',
+    actions: {
+      createShipment: 'provider_api', generateAwb: 'provider_api',
+      generateManifest: 'provider_api', schedulePickup: 'implicit',
+      generateLabel: 'provider_api', trackShipment: 'provider_api',
+      cancelShipment: 'provider_api', getRates: 'provider_api',
+    },
+    bookingSequence: ['createShipment', 'generateAwb', 'generateManifest', 'generateLabel'],
+    autoPickupOnCreate: false, requiresAwbBeforePickup: true,
+    requiresManifestBeforePickup: false, labelAvailableAfter: 'generateAwb',
+    cancellationKey: 'awb',
+  },
   shiprocket: {
     provider: 'shiprocket',
     displayName: 'Shiprocket',
@@ -1435,5 +1450,44 @@ export const getUnifiedCourierClient = (provider: UnifiedCourierProvider): Unifi
   if (provider === 'shiprocket') return new ShiprocketUnifiedClient()
   if (provider === 'shipmozo') return new ShipmozoUnifiedClient()
   if (provider === 'truxcargo') return new TruxcargoUnifiedClient()
+  if (provider === 'quickpost') return new QuickpostUnifiedClient()
   return new IcarryUnifiedClient()
+}
+
+class QuickpostUnifiedClient implements UnifiedCourierClient {
+  readonly provider = 'quickpost' as const
+  readonly capabilities = getCourierCapabilities('quickpost')
+  private service = new QuickpostService()
+
+  createShipment(orderData: Record<string, any>) { return this.service.createOrder(orderData) }
+  generateAwb(input: Record<string, any>) {
+    return this.service.book(
+      requireText(input, ['orderId', 'order_id'], 'Courier order ID is required'),
+      requireText(input, ['courierId', 'courier_id'], 'Courier ID is required'),
+      requireText(input, ['courierServiceName', 'courier_name'], 'Courier service is required'),
+    )
+  }
+  generateManifest(input: Record<string, any>) {
+    const awbs = Array.isArray(input.awbs) ? input.awbs.map(String).filter(Boolean) : []
+    if (!awbs.length) throw new HttpError(400, 'AWBs are required')
+    return this.service.manifest(awbs)
+  }
+  schedulePickup(input: Record<string, any>) {
+    return implicitSuccess('quickpost', 'schedulePickup', { awb: input?.awb || null })
+  }
+  generateLabel(input: Record<string, any>) {
+    return this.service.label(requireText(input, ['awb', 'awb_number'], 'AWB is required'))
+  }
+  trackShipment(trackingId: UnifiedCourierIdentifier) {
+    const value = toPayload(trackingId)
+    return this.service.track(firstText(value, ['awb', 'awb_number']) || toText(trackingId))
+  }
+  cancelShipment(input: UnifiedCourierIdentifier) {
+    const value = toPayload(input)
+    return this.service.cancel(firstText(value, ['awb', 'awb_number']) || toText(input))
+  }
+  getRates(input: Record<string, any>) {
+    const orderId = firstText(input, ['orderId', 'order_id'])
+    return orderId ? this.service.orderRates(orderId) : this.service.quote(input)
+  }
 }

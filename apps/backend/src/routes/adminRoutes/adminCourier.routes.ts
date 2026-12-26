@@ -42,6 +42,9 @@ import {
   updateEkartCredentialsController,
   updateIcarryCredentialsController,
   updateTruxcargoCredentialsController,
+  updateQuickpostCredentialsController,
+  verifyQuickpostController,
+  syncQuickpostCouriersController,
   updateShiprocketCredentialsController,
   updateShipmozoWarehouseForOrderController,
   updateShipmozoCredentialsController,
@@ -162,6 +165,9 @@ router.put(
   isAdminMiddleware,
   updateTruxcargoCredentialsController,
 )
+router.put('/credentials/quickpost', requireAuth, isAdminMiddleware, updateQuickpostCredentialsController)
+router.post('/quickpost/verify', requireAuth, isAdminMiddleware, verifyQuickpostController)
+router.post('/quickpost/sync', requireAuth, isAdminMiddleware, syncQuickpostCouriersController)
 router.post('/shiprocket/login', requireAuth, isAdminMiddleware, shiprocketLoginController)
 router.post('/shiprocket/logout', requireAuth, isAdminMiddleware, shiprocketLogoutController)
 router.get(

@@ -8,6 +8,7 @@ import { ShipmozoService } from '../../models/services/couriers/shipmozo.service
 import { TruxcargoService } from '../../models/services/couriers/truxcargo.service'
 import { XpressbeesService } from '../../models/services/couriers/xpressbees.service'
 import { IcarryService } from '../../models/services/couriers/icarry.service'
+import { QuickpostService } from '../../models/services/couriers/quickpost.service'
 import {
   createB2CShipmentService,
   getB2COrdersByUserService,
@@ -345,11 +346,11 @@ export const cancelOrderController = async (req: any, res: Response) => {
 
     let cancellationResult: any = null
     const provider = String(order.integration_type || '').toLowerCase()
-    if (!['delhivery', 'ekart', 'xpressbees', 'shipmozo', 'shiprocket', 'truxcargo', 'icarry'].includes(provider)) {
+    if (!['delhivery', 'ekart', 'xpressbees', 'shipmozo', 'shiprocket', 'truxcargo', 'icarry', 'quickpost'].includes(provider)) {
       return res.status(400).json({
         success: false,
         error: 'Unsupported provider',
-        message: `Only Delhivery, Ekart, Xpressbees, Shipmozo, Shiprocket, Truxcargo and iCarry are supported for cancellation. Found: ${order.integration_type}`,
+        message: 'Cancellation is unavailable for this courier.',
       })
     }
 
@@ -413,6 +414,8 @@ export const cancelOrderController = async (req: any, res: Response) => {
       } else if (provider === 'shiprocket') {
         const shiprocket = new ShiprocketCourierService()
         cancellationResult = await shiprocket.cancelShipmentByAwbs({ awbs: [order.awb_number] })
+      } else if (provider === 'quickpost') {
+        cancellationResult = await new QuickpostService().cancel(order.awb_number)
       } else if (provider === 'truxcargo') {
         const truxcargo = new TruxcargoService()
         cancellationResult = await truxcargo.cancelOrder({ waybill: order.awb_number })
@@ -488,9 +491,9 @@ export const cancelOrderController = async (req: any, res: Response) => {
         message:
           cancellationResult?.error ||
           cancellationResult?.message ||
-          'Delhivery did not confirm cancellation',
+          'Courier did not confirm cancellation',
         data: {
-          provider,
+          provider: provider === 'quickpost' ? order.courier_partner : provider,
           awb_number: order.awb_number,
           provider_response: cancellationResult,
         },

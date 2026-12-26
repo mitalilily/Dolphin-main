@@ -11,6 +11,7 @@ const PROVIDER_CODE_MAP: Record<string, string> = {
   truxcargo: 'TX9C4',
   icarry: 'IC6R3',
   icaarry: 'IC6R3',
+  quickpost: 'QP8X5',
 }
 
 // Reverse map: provider code -> integration type
@@ -20,6 +21,7 @@ const PROVIDER_CODE_REVERSE_MAP: Record<string, string> = {
   SR4T6: 'shiprocket',
   TX9C4: 'truxcargo',
   IC6R3: 'icarry',
+  QP8X5: 'quickpost',
 }
 
 /**
@@ -38,7 +40,7 @@ export const getOpaqueProviderCode = (integrationType: string | null | undefined
  */
 export const getIntegrationTypeFromProviderCode = (
   providerCode: string | null | undefined,
-): 'delhivery' | 'shipmozo' | 'shiprocket' | 'truxcargo' | 'icarry' | null => {
+): 'delhivery' | 'shipmozo' | 'shiprocket' | 'truxcargo' | 'icarry' | 'quickpost' | null => {
   if (!providerCode) return null
 
   const normalizedCode = providerCode.trim().toUpperCase()
@@ -52,6 +54,7 @@ export const getIntegrationTypeFromProviderCode = (
       | 'shiprocket'
       | 'truxcargo'
       | 'icarry'
+      | 'quickpost'
   }
 
   return null

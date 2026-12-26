@@ -378,7 +378,7 @@ const B2COrdersList = () => {
           console.error('Bulk manifest provider batch failed:', error)
           failedOrders.push(...providerOrders)
           failureReasons.push(
-            `${providerKey}: ${getActionableErrorMessage(
+            `${providerKey === 'quickpost' ? [...new Set(providerOrders.map((order) => order.courier_partner || 'Courier'))].join(', ') : providerKey}: ${getActionableErrorMessage(
               error,
               'Manifest could not be completed for this batch.',
             )}`,

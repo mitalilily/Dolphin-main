@@ -17,6 +17,7 @@ export interface CreateShipmentParams {
     | 'icarry'
     | 'shiprocket'
     | 'truxcargo'
+    | 'quickpost'
   request_auto_pickup?: 'Yes' | 'No'
   gift_wrap?: number
   shipping_charges?: number // What seller charges customer (customer-facing price)

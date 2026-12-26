@@ -27,6 +27,7 @@ const DEFAULT_ADMIN_PROVIDERS = [
   'shiprocket',
   'truxcargo',
   'icarry',
+  'quickpost',
 ]
 
 const toProviderLabel = (value = '') =>

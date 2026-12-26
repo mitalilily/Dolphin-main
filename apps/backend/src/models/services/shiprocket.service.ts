@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { createHash } from 'crypto'
 import {
   and,
   asc,
@@ -73,6 +74,8 @@ import {
   ShipmozoService,
 } from './couriers/shipmozo.service'
 import { TruxcargoService } from './couriers/truxcargo.service'
+import { QuickpostService, quickpostLocalCourierId, type QuickpostRate } from './couriers/quickpost.service'
+import { syncQuickpostCouriers } from './couriers/quickpostCatalog.service'
 import { XpressbeesService } from './couriers/xpressbees.service'
 import { calculateOrderWeights } from './courierWeightCalculation.service'
 import { generateLabelForOrder } from './generateCustomLabelService'
@@ -87,7 +90,7 @@ import { calculateFreight } from './pricing/chargeableFreight'
 import { SHIPROCKET_COURIER_SEEDS } from '../../constants/shiprocketCouriers'
 import { TRUXCARGO_COURIER_SEEDS } from '../../constants/truxcargoCouriers'
 import { ICARRY_COURIER_SEEDS } from '../../constants/icarryCouriers'
-import { getEffectiveCourierConfig, IcarryConfig } from './courierCredentials.service'
+import { getEffectiveCourierConfig, IcarryConfig, QuickpostConfig } from './courierCredentials.service'
 import {
   normalizeAwb,
   normalizeOrderNumber,
@@ -2480,6 +2483,7 @@ async function filterCouriersByBusinessType(
     'shiprocket',
     'truxcargo',
     'icarry',
+    'quickpost',
   ])
 
   const filtered = courierList.filter((c: any) => {
@@ -2571,6 +2575,7 @@ export const fetchAvailableCouriersWithRates = async (
       'shiprocket',
       'truxcargo',
       'icarry',
+      'quickpost',
     ]
     const fetchSystemCourierRows = async () =>
       db
@@ -2628,6 +2633,30 @@ export const fetchAvailableCouriersWithRates = async (
     }
     if (!existingProviders.has('icarry')) {
       await upsertProviderSeedRows('icarry', ICARRY_COURIER_SEEDS)
+    }
+
+    let quickpostRateRecords: QuickpostRate[] = []
+    const quickpostCredentials = await getEffectiveCourierConfig<QuickpostConfig>('quickpost', 'b2c')
+    if (quickpostCredentials || (process.env.QUICKPOST_EMAIL && process.env.QUICKPOST_PASSWORD)) {
+      const originPincode = resolveServiceabilityPincode(params.origin, params.source_pincode, params.origin_pincode, params.pickup_pincode)
+      const destinationPincode = resolveServiceabilityPincode(params.destination, params.destination_pincode, params.delivery_pincode)
+      const weightKg = normalizeWeightToKg(params.weight)
+      if (originPincode && destinationPincode && weightKg > 0 && !params.isReverse) {
+        try {
+          quickpostRateRecords = await new QuickpostService().quote({
+            pickUpPincode: originPincode, deliveryPincode: destinationPincode,
+            applicableWeight: weightKg,
+            length: Number(params.length) || 1,
+            width: Number(params.breadth) || 1,
+            height: Number(params.height) || 1,
+            paymentType: params.payment_type === 'cod' ? 'COD' : 'Prepaid',
+            declaredValue: Number(params.order_amount ?? params.orderAmount) || 1,
+          })
+          await syncQuickpostCouriers(quickpostRateRecords)
+        } catch (error: any) {
+          console.warn('[Courier serviceability] additional courier quote failed:', error?.message)
+        }
+      }
     }
 
     // Reload after potential bootstrap so provider buckets include newly seeded rows.
@@ -3489,6 +3518,13 @@ export const fetchAvailableCouriersWithRates = async (
       }
     }
 
+    if (quickpostRateRecords.length) {
+      registerServiceableProvider('quickpost', {
+        providerId: 'quickpost', codAvailable: true, prepaidAvailable: true,
+        edd: '3-6 Days', raw: quickpostRateRecords,
+      })
+    }
+
     for (const [providerKey, bucket] of providerCourierBuckets.entries()) {
       const providerMeta = serviceableProviders.get(providerKey)
       if (!providerMeta) continue
@@ -3539,6 +3575,12 @@ export const fetchAvailableCouriersWithRates = async (
                   ).trim() === String(courier.id).trim(),
               )
             : null
+        const quickpostRecord = providerKey === 'quickpost'
+          ? quickpostRateRecords.find((record) => quickpostLocalCourierId(
+              String(record.courierId || ''), String(record.courierServiceName || ''),
+            ) === Number(courier.id))
+          : null
+        if (providerKey === 'quickpost' && !quickpostRecord) continue
         providerMeta.matchedCourierIds.add(Number(courier.id))
         combinedCouriers.push({
           id: courier.id,
@@ -3567,6 +3609,7 @@ export const fetchAvailableCouriersWithRates = async (
             icarryRecord?.rate ??
             icarryRecord?.courier_charges ??
             icarryRecord?.shipping_charges ??
+            quickpostRecord?.forward?.finalCharges ??
             xpressbeesRecord?.total_charges ??
             xpressbeesRecord?.freight_charges ??
             null,
@@ -3582,11 +3625,13 @@ export const fetchAvailableCouriersWithRates = async (
             icarryRecord?.rate ??
             icarryRecord?.courier_charges ??
             icarryRecord?.shipping_charges ??
+            quickpostRecord?.forward?.finalCharges ??
             null,
           freight_charges:
             shiprocketRecord?.freight_charge ??
             truxcargoRecord?.freight_charges ??
             icarryRecord?.courier_charges ??
+            quickpostRecord?.forward?.charges ??
             xpressbeesRecord?.freight_charges ??
             null,
           cod_charges:
@@ -3594,6 +3639,7 @@ export const fetchAvailableCouriersWithRates = async (
             shipmozoRecord?.cod_charges ??
             truxcargoRecord?.cod_charges ??
             icarryRecord?.cod_charges ??
+            quickpostRecord?.codCharges ??
             xpressbeesRecord?.cod_charges ??
             null,
           total_charges:
@@ -3608,6 +3654,7 @@ export const fetchAvailableCouriersWithRates = async (
             icarryRecord?.rate ??
             icarryRecord?.courier_charges ??
             icarryRecord?.shipping_charges ??
+            quickpostRecord?.forward?.finalCharges ??
             xpressbeesRecord?.total_charges ??
             null,
           chargeable_weight: xpressbeesRecord?.chargeable_weight ?? null,
@@ -3616,6 +3663,7 @@ export const fetchAvailableCouriersWithRates = async (
             shipmozoRecord ??
             truxcargoRecord ??
             icarryRecord ??
+            quickpostRecord ??
             xpressbeesRecord ??
             null,
           shipping_mode:
@@ -5087,6 +5135,8 @@ export const createB2CShipmentService = async (
           console.log(
             `✅ Derived integration_type: ${params.integration_type} from courier_id: ${params.courier_id} (courier: ${matchedCourier.name})`,
           )
+        } else if (serviceProvider === 'quickpost') {
+          params.integration_type = 'quickpost'
         } else {
           throw new HttpError(
             400,
@@ -5165,7 +5215,7 @@ export const createB2CShipmentService = async (
     if (!selectedCourier) {
       throw new HttpError(
         400,
-        `Courier ${selectedCourierId} is not available for ${params.integration_type}. Please refresh courier selection and choose an enabled courier.`,
+        `Selected courier is unavailable. Please refresh courier selection and choose an enabled courier.`,
       )
     }
 
@@ -5636,6 +5686,7 @@ export const createB2CShipmentService = async (
       'shiprocket',
       'truxcargo',
       'icarry',
+      'quickpost',
     ]
     if (!requestedIntegrationType || !allowedIntegrationTypes.includes(requestedIntegrationType)) {
       throw new Error(
@@ -5651,6 +5702,7 @@ export const createB2CShipmentService = async (
       | 'shiprocket'
       | 'truxcargo'
       | 'icarry'
+      | 'quickpost'
     const providerName =
       integrationType === 'delhivery'
         ? 'Delhivery'
@@ -5664,6 +5716,8 @@ export const createB2CShipmentService = async (
                 ? 'Truxcargo'
                 : integrationType === 'icarry'
                   ? 'iCarry'
+                  : integrationType === 'quickpost'
+                    ? 'Courier'
                   : 'Shiprocket'
 
     let manifestFailure: DelhiveryManifestError | null = null
@@ -6647,6 +6701,88 @@ export const createB2CShipmentService = async (
         sort_code: providerSortCode,
       }
       }
+    } else if (integrationType === 'quickpost') {
+      if (isReverseShipment) throw new HttpError(400, 'Reverse shipments are unavailable for this courier')
+      const [selected] = await db.select({ id: couriers.id, name: couriers.name })
+        .from(couriers).where(and(
+          eq(couriers.id, Number(params.courier_id)),
+          eq(couriers.serviceProvider, 'quickpost'),
+          eq(couriers.isEnabled, true),
+        )).limit(1)
+      if (!selected) throw new HttpError(400, 'Selected courier service is unavailable')
+
+      const onlyPhone = (value: unknown) => String(value || '').replace(/\D/g, '').slice(-10)
+      const pickup = params.pickup || ({} as ShipmentParams['pickup'])
+      const consignee = params.consignee || ({} as ShipmentParams['consignee'])
+      const pickupAddress = {
+        contactName: String(pickup.name || pickup.warehouse_name || 'Seller').trim(),
+        email: String((pickup as any).email || '').trim() || undefined,
+        phoneNumber: onlyPhone(pickup.phone),
+        address: String(pickup.address || '').trim(),
+        pinCode: String(pickup.pincode || params.pickup_pincode || '').trim(),
+        city: String(pickup.city || '').trim(), state: String(pickup.state || '').trim(),
+      }
+      const receiverAddress = {
+        contactName: String(consignee.name || '').trim(),
+        email: String(consignee.email || '').trim() || undefined,
+        phoneNumber: onlyPhone(consignee.phone),
+        address: String(consignee.address || '').trim(),
+        pinCode: String(consignee.pincode || '').trim(),
+        city: String(consignee.city || '').trim(), state: String(consignee.state || '').trim(),
+      }
+      for (const address of [pickupAddress, receiverAddress]) {
+        if (!address.contactName || !/^\d{10}$/.test(address.phoneNumber) || !address.address ||
+            !/^\d{6}$/.test(address.pinCode) || !address.city || !address.state) {
+          throw new HttpError(400, 'Complete pickup and delivery contact details are required')
+        }
+      }
+
+      const products = (Array.isArray(params.order_items) ? params.order_items : []).map((item: any, index) => ({
+        id: index + 1,
+        name: String(item?.name || item?.productName || item?.description || 'Product').trim(),
+        sku: String(item?.sku || '').trim() || undefined,
+        quantity: Number(item?.qty ?? item?.quantity ?? 1),
+        unitPrice: Number(item?.price ?? item?.selling_price ?? 0),
+      }))
+      if (!products.length || products.some((item) => !item.name || item.quantity <= 0 || item.unitPrice < 0)) {
+        throw new HttpError(400, 'Valid order items are required for courier booking')
+      }
+      const orderAmount = Number(params.order_amount)
+      if (!Number.isFinite(orderAmount) || orderAmount <= 0) throw new HttpError(400, 'Order value is required')
+      const productTotal = products.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0)
+      const deadWeight = normalizeWeightToKg(params.package_weight ?? params.weight)
+      const length = Number(params.package_length ?? params.length) || 1
+      const width = Number(params.package_breadth ?? params.breadth) || 1
+      const height = Number(params.package_height ?? params.height) || 1
+      if (deadWeight <= 0) throw new HttpError(400, 'Package weight is required')
+      const quickpost = new QuickpostService()
+      const shipmentId = `S1${createHash('sha256').update(`${userId}|${params.order_number}`).digest('hex').slice(0, 30)}`
+      const createResponse = await quickpost.createOrder({
+        shipmentId, pickupAddress, receiverAddress, productDetails: products,
+        packageDetails: { deadWeight, applicableWeight: Math.max(deadWeight, length * width * height / 5000),
+          volumetricWeight: { length, width, height, calculatedWeight: length * width * height / 5000 } },
+        paymentDetails: { method: params.payment_type === 'cod' ? 'COD' : 'Prepaid',
+          amount: orderAmount, totalDiscount: Math.max(0, productTotal - orderAmount),
+          otherCharges: Math.max(0, orderAmount - productTotal) },
+      })
+      const remoteOrderId = createResponse?.data?.orderId
+      if (!remoteOrderId) throw new HttpError(502, 'Courier did not return an order ID')
+      const availableRates = await quickpost.orderRates(remoteOrderId)
+      const selectedRate = availableRates.find((rate) => rate.serviceable !== false &&
+        quickpostLocalCourierId(String(rate.courierId || ''), String(rate.courierServiceName || '')) === selected.id &&
+        rate.courierServiceName?.trim() === selected.name)
+      if (!selectedRate) throw new HttpError(400, 'Selected courier is unavailable for this order')
+      const bookResponse = await quickpost.book(remoteOrderId,
+        String(selectedRate.courierId), selectedRate.courierServiceName)
+      const awb = String(bookResponse?.data?.awb_number || '').trim()
+      if (!awb) throw new HttpError(502, 'Courier booking did not return an AWB')
+      providerCourierCost = Number(selectedRate.forward?.finalCharges || 0)
+      shipmentData = { provider: selected.name,
+        deferred_manifest: true, booking_state: 'pending_manifest' }
+      shipmentSuccessPackage = bookResponse?.data
+      shipmentMeta = { order_id: String(remoteOrderId), shipment_id: String(remoteOrderId),
+        awb_number: awb, courier_name: selected.name, courier_id: selected.id,
+        courier_cost: providerCourierCost, label: undefined, manifest: undefined }
     } else if (integrationType === 'shiprocket') {
       if (isReverseShipment) {
         throw new HttpError(400, 'Shiprocket reverse shipments are not supported in this flow yet')
@@ -7490,6 +7626,7 @@ export const createB2CShipmentService = async (
           'shiprocket',
           'truxcargo',
           'icarry',
+          'quickpost',
         ].includes(integrationType)
       const customerShipmentData = shouldHidePreManifestShipmentArtifacts
         ? {
@@ -8355,7 +8492,8 @@ export const generateManifestService = async (params: {
           integrationType === 'shipmozo' ||
           integrationType === 'shiprocket' ||
           integrationType === 'truxcargo' ||
-          integrationType === 'icarry'
+          integrationType === 'icarry' ||
+          integrationType === 'quickpost'
         ) {
           if (params.type !== 'b2c') {
             throw new Error('This manifest flow is only supported for B2C orders')
@@ -8368,7 +8506,7 @@ export const generateManifestService = async (params: {
           }
 
           if (!fetchedOrders.length) {
-            throw new Error(`Unable to load ${integrationType} orders for manifest generation`)
+            throw new Error('Unable to load selected orders for manifest generation')
           }
 
           manifestFailureOrderIds = fetchedOrders.map((order) => order.id)
@@ -8384,6 +8522,8 @@ export const generateManifestService = async (params: {
                     ? 'Truxcargo'
                     : integrationType === 'icarry'
                       ? 'iCarry'
+                    : integrationType === 'quickpost'
+                      ? 'Courier'
                       : 'Xpressbees'
 
           const normalizeDetails = (value: any) => {
@@ -8945,6 +9085,17 @@ export const generateManifestService = async (params: {
           } else if (integrationType === 'xpressbees') {
             const xpressbees = new XpressbeesService()
             await xpressbees.generateManifest(providerManifestIds)
+          } else if (integrationType === 'quickpost') {
+            const service = new QuickpostService()
+            const awbs = fetchedOrders.map((order) => String(order.awb_number || '').trim()).filter(Boolean)
+            if (awbs.length !== fetchedOrders.length) throw new HttpError(400, 'Every order needs an AWB before manifesting')
+            const manifestResult = await service.manifest(awbs)
+            if (manifestResult?.success === false) throw new HttpError(502, 'Courier manifest request failed')
+            const results = Array.isArray(manifestResult?.results) ? manifestResult.results : []
+            if (results.length && awbs.some((awb) => !results.some((result: any) =>
+              String(result.awb || '').trim() === awb && String(result.manifest || '').trim()))) {
+              throw new HttpError(502, 'Courier manifest is incomplete for selected orders')
+            }
           } else if (integrationType === 'shiprocket') {
             const shiprocket = new ShiprocketCourierService()
             const shipmentIds = providerManifestIds
@@ -9703,7 +9854,7 @@ export const generateManifestService = async (params: {
             }
 
             const preferPlatformGeneratedLabel =
-              integrationType === 'icarry' || integrationType === 'truxcargo'
+              integrationType === 'icarry' || integrationType === 'truxcargo' || integrationType === 'quickpost'
             const existingPdfLabel = getPdfDocumentReference(freshOrder.label)
             const providerDocuments = providerDocumentByOrderId.get(String(freshOrder.id))
             const providerPdfLabel = getPdfDocumentReference(providerDocuments?.label)
@@ -11570,6 +11721,24 @@ const mapShiprocketTracking = (raw: any, order: OrderSummary): ProviderNormalize
   }
 }
 
+const mapQuickpostTracking = (raw: any, order: OrderSummary): ProviderNormalizedTracking => {
+  const data = raw?.data || {}
+  const history: TrackingHistoryItem[] = []
+  for (const event of Array.isArray(data.tracking) ? data.tracking : []) {
+    pushHistoryEvent(history, {
+      statusCode: event?.status,
+      message: event?.instructions || event?.status,
+      location: event?.location || '', time: event?.dateTime,
+    })
+  }
+  return {
+    history,
+    status: sanitizeString(data.status || order.order_status, 'In Transit'),
+    courier_name: sanitizeString(order.courier_partner || data.courierServiceName || 'Courier'),
+    shipment_info: sanitizeString(data.awb_number || order.awb_number || ''),
+  }
+}
+
 const mapTruxcargoTracking = (raw: any, order: OrderSummary): ProviderNormalizedTracking => {
   const history: TrackingHistoryItem[] = []
   const flattened = flattenTruxcargoObjects(raw)
@@ -11844,7 +12013,7 @@ const buildTrackingResponse = (
     order_number: order.order_number,
     awb_number: order.awb_number,
     courier_name: courierName,
-    provider: options.provider,
+    provider: options.provider === 'quickpost' ? courierName : options.provider,
     status,
     status_code: statusCode,
     edd: eddValue || null,
@@ -12026,6 +12195,9 @@ export const trackByAwbService = async (awb: string): Promise<TrackingServiceRes
       const shiprocketService = new ShiprocketCourierService()
       const raw = await shiprocketService.trackByAwb(normalizedAwb)
       providerData = mapShiprocketTracking(raw, order)
+    } else if (providerKey === 'quickpost') {
+      const raw = await new QuickpostService().track(normalizedAwb)
+      providerData = mapQuickpostTracking(raw, order)
     } else if (providerKey === 'truxcargo') {
       const truxcargoService = new TruxcargoService()
       const raw = await truxcargoService.trackShipment({ waybill: normalizedAwb })

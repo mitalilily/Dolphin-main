@@ -66,6 +66,7 @@ export const parseTrackingQuery = (query: Record<string, unknown>): ParsedTracki
 }
 
 const PROVIDER_ALIASES: Array<[string, string[]]> = [
+  ['quickpost', ['quickpost']],
   ['shiprocket', ['shiprocket', 'sr express', 'sr-express']],
   ['shipmozo', ['shipmozo', 'ship mozo']],
   ['icarry', ['icarry', 'i carry', 'i-carry']],
@@ -90,6 +91,7 @@ export const resolveTrackingProviderKey = (
   integrationType?: string | null,
   courierPartner?: string | null,
 ): string => {
+  if (detectTrackingProviderKey(integrationType) === 'quickpost') return 'quickpost'
   return (
     detectTrackingProviderKey(courierPartner) ||
     detectTrackingProviderKey(integrationType) ||

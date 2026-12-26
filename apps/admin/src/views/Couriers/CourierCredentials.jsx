@@ -20,7 +20,9 @@ import {
   useUpdateTruxcargoCredentials,
   useUpdateShipmozoCredentials,
   useUpdateShiprocketCredentials,
+  useUpdateQuickpostCredentials,
 } from 'hooks/useCouriers'
+import { syncQuickpostCatalog, verifyQuickpostCredentials } from '../../services/courier.service'
 
 const SUPPORTED_PROVIDERS = [
   'delhivery',
@@ -30,6 +32,7 @@ const SUPPORTED_PROVIDERS = [
   'shiprocket',
   'truxcargo',
   'icarry',
+  'quickpost',
 ]
 
 const toTitleCase = (value = '') =>
@@ -67,6 +70,9 @@ const CourierCredentials = () => {
   const updateShiprocket = useUpdateShiprocketCredentials()
   const updateTruxcargo = useUpdateTruxcargoCredentials()
   const updateIcarry = useUpdateIcarryCredentials()
+  const updateQuickpost = useUpdateQuickpostCredentials()
+  const [quickpostBusy, setQuickpostBusy] = useState(false)
+  const [quickpostForm, setQuickpostForm] = useState({ email: '', password: '', userId: '' })
 
   const [shipmozoForm, setShipmozoForm] = useState({
     apiBase: '',
@@ -98,6 +104,9 @@ const CourierCredentials = () => {
   })
 
   useEffect(() => {
+    if (data?.quickpost) {
+      setQuickpostForm({ email: data.quickpost.email || '', password: '', userId: data.quickpost.userId || '' })
+    }
     if (data?.shipmozo) {
       setShipmozoForm({
         apiBase: data.shipmozo.apiBase || '',
@@ -261,6 +270,26 @@ const CourierCredentials = () => {
     )
   }
 
+  const handleSaveQuickpost = () => {
+    updateQuickpost.mutate(quickpostForm, {
+      onSuccess: () => {
+        setQuickpostForm((previous) => ({ ...previous, password: '' }))
+        toast({ title: 'Courier credentials saved', status: 'success' })
+      },
+      onError: (error) => toast({ title: 'Could not save credentials', description: error?.message, status: 'error' }),
+    })
+  }
+
+  const handleQuickpostAction = async (action) => {
+    setQuickpostBusy(true)
+    try {
+      const result = action === 'verify' ? await verifyQuickpostCredentials() : await syncQuickpostCatalog()
+      toast({ title: action === 'verify' ? 'Courier account connected' : `${result.count} courier services loaded`, status: 'success' })
+    } catch (error) {
+      toast({ title: 'Courier connection failed', description: error?.response?.data?.message || error?.message, status: 'error' })
+    } finally { setQuickpostBusy(false) }
+  }
+
   if (isLoading) return <Spinner size="md" />
   if (error)
     return <Text color="red.500">Failed to load courier credentials</Text>
@@ -278,6 +307,25 @@ const CourierCredentials = () => {
       </Box>
 
       <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={5} alignItems="stretch">
+        <ProviderCard title="QuickPost" badgeColorScheme={data?.quickpost?.hasPassword ? 'green' : 'orange'}
+          badgeLabel={data?.quickpost?.hasPassword ? 'Credentials saved' : 'Credentials needed'}>
+          <Text fontSize="sm" color="gray.600">Enter your panel login. API access and KYC must be enabled on that account. After loading couriers, set Shopnship rate cards for each service before sellers can book them.</Text>
+          <FormControl isRequired><FormLabel>Panel login email</FormLabel>
+            <Input type="email" value={quickpostForm.email} onChange={(event) => setQuickpostForm((previous) => ({ ...previous, email: event.target.value }))} />
+          </FormControl>
+          <FormControl isRequired><FormLabel>Panel password</FormLabel>
+            <Input type="password" value={quickpostForm.password} placeholder={data?.quickpost?.hasPassword ? 'Saved; leave blank to keep it' : ''}
+              onChange={(event) => setQuickpostForm((previous) => ({ ...previous, password: event.target.value }))} />
+          </FormControl>
+          <FormControl isRequired><FormLabel>Six-digit user ID (for tracking)</FormLabel>
+            <Input value={quickpostForm.userId} maxLength={6} onChange={(event) => setQuickpostForm((previous) => ({ ...previous, userId: event.target.value }))} />
+          </FormControl>
+          <Flex gap={2} wrap="wrap">
+            <Button colorScheme="blue" onClick={handleSaveQuickpost} isLoading={updateQuickpost.isPending}>Save</Button>
+            <Button onClick={() => handleQuickpostAction('verify')} isLoading={quickpostBusy} isDisabled={!data?.quickpost?.hasPassword}>Test connection</Button>
+            <Button onClick={() => handleQuickpostAction('sync')} isLoading={quickpostBusy} isDisabled={!data?.quickpost?.hasPassword}>Load couriers</Button>
+          </Flex>
+        </ProviderCard>
         <ProviderCard
           title="Shipmozo"
           badgeColorScheme={data?.shipmozo?.hasPrivateKey ? 'green' : 'orange'}
