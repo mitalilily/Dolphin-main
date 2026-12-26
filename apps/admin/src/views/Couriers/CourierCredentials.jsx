@@ -317,7 +317,7 @@ const CourierCredentials = () => {
             <Input type="password" value={quickpostForm.password} placeholder={data?.quickpost?.hasPassword ? 'Saved; leave blank to keep it' : ''}
               onChange={(event) => setQuickpostForm((previous) => ({ ...previous, password: event.target.value }))} />
           </FormControl>
-          <FormControl isRequired><FormLabel>Six-digit user ID (for tracking)</FormLabel>
+          <FormControl isRequired><FormLabel>User ID (for tracking)</FormLabel>
             <Input value={quickpostForm.userId} maxLength={6} onChange={(event) => setQuickpostForm((previous) => ({ ...previous, userId: event.target.value }))} />
           </FormControl>
           <Flex gap={2} wrap="wrap">

@@ -113,7 +113,7 @@ export class QuickpostService {
 
   async track(awb: string): Promise<any> {
     const config = await this.config()
-    if (!/^\d{6}$/.test(config.userId)) throw new HttpError(503, 'Courier tracking account ID is not configured')
+    if (!/^\d{5,6}$/.test(config.userId)) throw new HttpError(503, 'Courier tracking account ID is not configured')
     return this.request('POST', '/trackOrder', { userId: Number(config.userId), awb }, false)
   }
 

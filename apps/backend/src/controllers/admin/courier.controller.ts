@@ -1450,8 +1450,8 @@ export const updateQuickpostCredentialsController = async (req: Request, res: Re
   const email = String(req.body?.email || '').trim()
   const password = typeof req.body?.password === 'string' ? req.body.password.trim() : ''
   const userId = String(req.body?.userId || '').trim()
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(userId)) {
-    return res.status(400).json({ success: false, message: 'Account email and six-digit user ID are required' })
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{5,6}$/.test(userId)) {
+    return res.status(400).json({ success: false, message: 'Account email and five- or six-digit user ID are required' })
   }
   try {
     const [existing] = await db.select({ password: courier_credentials.password })

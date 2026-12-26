@@ -47,4 +47,14 @@ describe('QuickPost API adapter', () => {
     expect(request).toHaveBeenCalledTimes(2)
     expect(request.mock.calls[1][0].headers).toEqual({ Authorization: 'Bearer token-2' })
   })
+
+  it('accepts a five-digit account ID for tracking', async () => {
+    mockedConfig.mockResolvedValue({ ...config, userId: '11912' })
+    request.mockResolvedValue({ data: { success: false } })
+    await new QuickpostService().track('NONEXISTENT0000')
+    expect(request).toHaveBeenCalledWith(expect.objectContaining({
+      url: 'https://api.shipexindia.com/v1/api/external/trackOrder',
+      data: { userId: 11912, awb: 'NONEXISTENT0000' },
+    }))
+  })
 })
